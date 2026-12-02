@@ -1,0 +1,108 @@
+from django.shortcuts import render,redirect,get_object_or_404
+from django.contrib.auth import login,authenticate,logout
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.db.models import Q
+from django.utils import timezone
+from django.http import Http404, JsonResponse
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick
+from .forms import RegisterForm,ListingForm,CommentForm
+
+def home(request):
+    listings=Listing.objects.filter(status='published').select_related('city','author').order_by('-created_at')[:8]
+    cities=City.objects.filter(is_active=True).order_by('name')[:18]
+    partners=PartnerProgram.objects.filter(is_active=True)
+    categories=Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children')
+    banners=BannerAd.objects.filter(is_active=True,placement='home_top')
+    return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners})
+def catalog(request):
+    qs=Listing.objects.filter(status='published').select_related('city')
+    q=request.GET.get('q',''); city=request.GET.get('city',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')
+    if q: qs=qs.filter(Q(title__icontains=q)|Q(description__icontains=q)|Q(category__icontains=q))
+    if city: qs=qs.filter(Q(distribution_scope='one', city__slug=city)|Q(distribution_scope='selected', target_cities__slug=city)|Q(distribution_scope='all')).distinct()
+    if kind: qs=qs.filter(kind=kind)
+    if category: qs=qs.filter(category_ref__slug=category)
+    return render(request,'market/catalog.html',{'listings':qs.order_by('-created_at'),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city,'selected_kind':kind,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog')})
+def city_page(request,slug):
+    city=get_object_or_404(City,slug=slug,is_active=True)
+    listings=Listing.objects.filter(status='published').filter(Q(distribution_scope='one', city=city)|Q(distribution_scope='selected', target_cities=city)|Q(distribution_scope='all')).distinct().order_by('-created_at')
+    banners=BannerAd.objects.filter(is_active=True,placement='city')
+    return render(request,'market/city.html',{'city':city,'listings':listings,'banners':banners})
+def category_page(request,slug):
+    category=get_object_or_404(Category,slug=slug,is_active=True)
+    # Собираем все уровни вложенности, чтобы страница группы показывала объявления её специализаций.
+    ids = [category.id]
+    frontier = [category.id]
+    while frontier:
+        children = list(Category.objects.filter(parent_id__in=frontier, is_active=True).values_list('id', flat=True))
+        ids.extend(children)
+        frontier = children
+    listings=Listing.objects.filter(status='published',category_ref_id__in=ids).select_related('city').order_by('-created_at')
+    banners=BannerAd.objects.filter(is_active=True,placement='category')
+    descendants = Category.objects.filter(parent=category, is_active=True).prefetch_related('children')
+    return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':listings,'banners':banners})
+def listing_detail(request,pk):
+    listing=get_object_or_404(Listing,pk=pk,status='published')
+    banners=BannerAd.objects.filter(is_active=True,placement='listing')
+    referral=listing.referral_link
+    if listing.partner_program_id:
+        referral=listing.partner_program.links.filter(city=listing.city,is_active=True).first() or listing.partner_program.links.filter(city__isnull=True,is_active=True).first() or referral
+    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'banners':banners,'referral':referral})
+@login_required
+def create_listing(request):
+    form=ListingForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        obj=form.save(commit=False); obj.author=request.user; obj.status='moderation'; obj.platforms=form.cleaned_data.get('platforms', []);
+        if obj.category_ref_id: obj.category=obj.category_ref.name
+        if obj.pricing_plan_id and obj.pricing_plan.price > 0:
+            messages.error(request,'Оплата тарифов пока не подключена. Выберите бесплатное размещение или дождитесь активации оплаты.')
+            return render(request,'market/form.html',{'form':form})
+        obj.save(); form.save_m2m()
+        messages.success(request,'Объявление отправлено на модерацию. После проверки оно появится на сайте и будет поставлено в очередь публикации.')
+        return redirect('dashboard')
+    return render(request,'market/form.html',{'form':form})
+@login_required
+def dashboard(request):
+    return render(request,'market/dashboard.html',{'listings':Listing.objects.filter(author=request.user).order_by('-created_at')})
+def register(request):
+    form=RegisterForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        user=form.save(); login(request,user); return redirect('dashboard')
+    return render(request,'market/auth.html',{'form':form,'heading':'Создать аккаунт','button':'Зарегистрироваться'})
+def login_view(request):
+    if request.method=='POST':
+        user=authenticate(request,username=request.POST.get('username'),password=request.POST.get('password'))
+        if user: login(request,user); return redirect('dashboard')
+        messages.error(request,'Неверный логин или пароль.')
+    return render(request,'market/auth.html',{'heading':'Войти','login_mode':True,'button':'Войти'})
+@login_required
+def logout_view(request):
+    if request.method == 'POST':
+        logout(request)
+    return redirect('home')
+@login_required
+def add_comment(request,pk):
+    listing=get_object_or_404(Listing,pk=pk,status='published')
+    form=CommentForm(request.POST)
+    if form.is_valid(): c=form.save(commit=False); c.listing=listing; c.author=request.user; c.save(); messages.success(request,'Комментарий добавлен.')
+    return redirect('listing_detail',pk=pk)
+def terms(request): return render(request,'market/legal.html',{'title':'Пользовательское соглашение','body':'Используя платформу, пользователь обязуется размещать достоверную информацию, соблюдать законодательство РФ и правила площадки. Объявления могут проходить модерацию, временно скрываться или удаляться при нарушении правил. Платформа предоставляет технические инструменты публикации и взаимодействия пользователей и не становится стороной сделок между заказчиками и исполнителями. Перед коммерческим запуском этот документ необходимо дополнить реквизитами оператора и проверить с юристом.'})
+def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'Оператор обрабатывает данные, необходимые для регистрации, размещения объявлений, связи пользователей, оплаты и обеспечения безопасности. Данные не должны публиковаться без законного основания. Пользователь может обратиться к оператору по вопросам доступа, исправления и удаления данных в пределах применимого законодательства. Перед запуском необходимо указать юридическое лицо или ИП, адрес оператора, состав данных, сроки хранения, основания обработки и контакты для обращений.'})
+def pricing(request): return render(request,'market/pricing.html',{'plans':PricingPlan.objects.filter(is_active=True)})
+def go_referral(request,pk):
+    link=get_object_or_404(ReferralLink,pk=pk,is_active=True)
+    city=None
+    city_id=request.GET.get('city')
+    if city_id and city_id.isdigit(): city=City.objects.filter(pk=int(city_id),is_active=True).first()
+    ReferralClick.objects.create(referral_link=link,city=city,source=request.GET.get('source','site')[:100])
+    return redirect(link.url)
+@login_required
+def publish_listing(request,pk):
+    obj=get_object_or_404(Listing,pk=pk,author=request.user)
+    if obj.status=='draft': obj.status='moderation'; obj.save(update_fields=['status'])
+    messages.info(request,'Объявление отправлено на модерацию. Публикация в соцсетях доступна после подключения официальных API и прав каналов.')
+    return redirect('dashboard')
+
+
+def health(request):
+    return JsonResponse({'status': 'ok'})

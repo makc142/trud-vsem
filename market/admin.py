@@ -1,0 +1,41 @@
+from django.contrib import admin
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Publication, Payment, ReferralClick
+from .distribution import queue_social_publications
+admin.site.site_header='Труд всем · Управление платформой'
+admin.site.site_title='Труд всем'
+admin.site.index_title='Панель управления'
+@admin.register(City)
+class CityAdmin(admin.ModelAdmin): list_display=('name','region','is_active','is_million_plus'); list_filter=('region','is_active'); search_fields=('name','region'); prepopulated_fields={'slug':('name',)}
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin): list_display=('name','parent','hashtag','is_active','sort_order'); list_filter=('parent','is_active'); search_fields=('name','hashtag','slug'); prepopulated_fields={'slug':('name',)}
+@admin.register(PricingPlan)
+class PricingPlanAdmin(admin.ModelAdmin): list_display=('title','price','cities_included','priority_days','is_active'); list_filter=('is_active',)
+@admin.register(BannerAd)
+class BannerAdAdmin(admin.ModelAdmin): list_display=('title','advertiser','placement','is_active','starts_at','ends_at'); list_filter=('placement','is_active')
+@admin.register(SocialChannel)
+class ChannelAdmin(admin.ModelAdmin): list_display=('name','city','platform','is_active'); list_filter=('platform','city','is_active')
+@admin.register(PartnerProgram)
+class PartnerAdmin(admin.ModelAdmin): list_display=('name','category','is_active')
+@admin.register(ReferralLink)
+class ReferralAdmin(admin.ModelAdmin): list_display=('partner','city','verified','is_active'); list_filter=('partner','city','verified')
+@admin.register(Listing)
+class ListingAdmin(admin.ModelAdmin):
+    list_display=('title','kind','category_ref','city','distribution_scope','status','publish_contacts','created_at')
+    list_filter=('kind','category_ref','distribution_scope','status','city')
+    search_fields=('title','description','contact_name','contact_phone')
+    filter_horizontal=('target_cities',)
+    actions=['approve_listings','reject_listings']
+    @admin.action(description='Одобрить и опубликовать на сайте')
+    def approve_listings(self, request, queryset):
+        count = 0
+        for listing in queryset:
+            listing.status = 'published'; listing.save(update_fields=['status'])
+            count += queue_social_publications(listing)
+        self.message_user(request, f'Объявления опубликованы на сайте. Создано задач автопубликации: {count}.')
+    @admin.action(description='Отклонить объявления')
+    def reject_listings(self, request, queryset): queryset.update(status='rejected')
+@admin.register(Publication)
+class PublicationAdmin(admin.ModelAdmin): list_display=('listing','channel','status','published_at'); list_filter=('status','channel__platform','channel__city')
+@admin.register(ReferralClick)
+class ReferralClickAdmin(admin.ModelAdmin): list_display=('referral_link','city','source','created_at'); list_filter=('source','city','referral_link__partner')
+admin.site.register([Comment,Payment])
