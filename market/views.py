@@ -709,13 +709,13 @@ def health(request):
         with connection.cursor() as cursor:
             cursor.execute('SELECT 1')
             cursor.fetchone()
-        persistent = connection.vendor == 'postgresql'
+        is_postgresql = connection.vendor == 'postgresql'
         return JsonResponse({
             'status': 'ok',
             'database': 'ok',
             'database_engine': connection.vendor,
-            'persistent_database': persistent,
-            'warning': None if persistent else 'Для постоянного хранения пользовательских данных подключите PostgreSQL через DATABASE_URL.',
+            'database_is_postgresql': is_postgresql,
+            'warning': None if is_postgresql else 'Используется SQLite. Для постоянного хранения пользовательских данных подключите PostgreSQL.',
         })
     except Exception:
         return JsonResponse({'status': 'error', 'database': 'unavailable'}, status=503)

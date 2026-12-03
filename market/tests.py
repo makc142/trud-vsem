@@ -994,3 +994,16 @@ class RegistrationConsentTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='no_consent').exists())
         self.assertFalse(UserConsent.objects.exists())
+
+
+
+class HealthEndpointTests(TestCase):
+    def test_health_endpoint_reports_database_engine_without_claiming_persistence(self):
+        response = self.client.get('/health/')
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['status'], 'ok')
+        self.assertEqual(payload['database'], 'ok')
+        self.assertIn(payload['database_engine'], ('sqlite', 'postgresql'))
+        self.assertEqual(payload['database_is_postgresql'], payload['database_engine'] == 'postgresql')
+        self.assertNotIn('persistent_database', payload)
