@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Run the Django smoke/regression suite in every image build.
-RUN python manage.py test --noinput
+RUN ALLOWED_HOSTS='*' python manage.py test --noinput
 
 # Do not create migrations during the image build.
 # Migrations are applied when the container starts.
