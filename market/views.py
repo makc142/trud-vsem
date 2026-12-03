@@ -4,6 +4,7 @@ import re
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
+from django.conf import settings
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.contrib.auth.models import User
@@ -17,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, Notification, ListingReport, SocialChannel
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, Notification, ListingReport, SocialChannel, SiteVisit
 from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm, ListingReportForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
@@ -85,6 +86,8 @@ def admin_metrics(request):
     now = timezone.now()
     day_ago, week_ago, month_ago = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
     listings, applications, publications, payments = Listing.objects.all(), Application.objects.all(), Publication.objects.all(), Payment.objects.all()
+    site_visits = SiteVisit.objects.all()
+    visits_week = site_visits.filter(created_at__gte=week_ago)
     top_cities = City.objects.annotate(published_count=Count('listings', filter=Q(listings__status='published'))).filter(published_count__gt=0).order_by('-published_count', 'name')[:10]
     daily_listings = [{'date': (now.date() - timedelta(days=i)).strftime('%d.%m'), 'count': listings.filter(created_at__date=now.date() - timedelta(days=i)).count()} for i in range(13, -1, -1)]
     context = {
@@ -102,6 +105,14 @@ def admin_metrics(request):
         'publications_failed': publications.filter(status='failed').count(), 'payments_pending': payments.filter(status='pending').count(),
         'payments_succeeded': payments.filter(status='succeeded').count(), 'referral_clicks_week': ReferralClick.objects.filter(created_at__gte=week_ago).count(),
         'top_cities': top_cities, 'daily_listings': daily_listings,
+        'analytics_enabled': settings.ANALYTICS_ENABLED,
+        'visits_total': site_visits.count(),
+        'visits_day': site_visits.filter(created_at__gte=day_ago).count(),
+        'visits_week': visits_week.count(),
+        'searches_week': visits_week.filter(has_search_query=True).count(),
+        'listing_views_week': visits_week.filter(path__startswith='/listing/').count(),
+        'visits_by_source': list(visits_week.values('source').annotate(total=Count('id')).order_by('-total')[:10]),
+        'popular_pages': list(visits_week.values('path').annotate(total=Count('id')).order_by('-total')[:10]),
     }
     return render(request, 'market/admin_metrics.html', context)
 def catalog(request):

@@ -1,13 +1,13 @@
 import json
 import os
-from django.test import TestCase, Client, RequestFactory
+from django.test import TestCase, Client, RequestFactory, override_settings
 from django.contrib.admin.sites import AdminSite
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport, SiteVisit
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
@@ -500,6 +500,13 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response,'candidate')
 
 
+    def test_ip_geolocation_is_disabled_without_a_local_provider(self):
+        with patch('market.middleware.requests.get') as geo:
+            response = self.client.get('/', REMOTE_ADDR='8.8.8.8')
+        self.assertEqual(response.status_code, 200)
+        geo.assert_not_called()
+
+    @override_settings(IP_GEOLOCATION_URL='https://geo.example.ru/{ip}')
     def test_ip_geolocation_selects_matching_russian_city(self):
         with patch('market.middleware.requests.get') as geo:
             geo.return_value.status_code=200
@@ -521,6 +528,7 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(self.client.session.get('active_city_slug'),kazan.slug)
         geo.assert_not_called()
 
+    @override_settings(IP_GEOLOCATION_URL='https://geo.example.ru/{ip}')
     def test_ip_geolocation_ignores_non_russian_visitors(self):
         with patch('market.middleware.requests.get') as geo:
             geo.return_value.status_code=200
@@ -935,3 +943,32 @@ class PlatformSmokeTests(TestCase):
         })
         self.assertRedirects(response, reverse('dashboard'))
         self.assertIn('_auth_user_id', self.client.session)
+
+
+
+class SiteAnalyticsMiddlewareTests(TestCase):
+    @override_settings(ANALYTICS_ENABLED=True)
+    def test_records_public_page_without_ip_or_raw_search_text(self):
+        response = self.client.get(reverse('catalog'), {
+            'q': 'личный телефон пользователя',
+            'utm_source': 'vk',
+            'utm_campaign': 'perm_jobs_2026',
+        })
+        self.assertEqual(response.status_code, 200)
+        visit = SiteVisit.objects.get()
+        self.assertEqual(visit.path, '/catalog/')
+        self.assertEqual(visit.source, 'utm:vk')
+        self.assertEqual(visit.campaign, 'perm_jobs_2026')
+        self.assertTrue(visit.has_search_query)
+        self.assertEqual(visit.referrer_host, '')
+        self.assertNotIn('личный телефон', visit.path)
+
+    @override_settings(ANALYTICS_ENABLED=True)
+    def test_does_not_record_private_pages(self):
+        self.client.get(reverse('login'))
+        self.assertEqual(SiteVisit.objects.count(), 0)
+
+    @override_settings(ANALYTICS_ENABLED=False)
+    def test_tracking_can_be_disabled(self):
+        self.client.get(reverse('home'))
+        self.assertEqual(SiteVisit.objects.count(), 0)

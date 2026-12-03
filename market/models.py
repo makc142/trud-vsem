@@ -292,3 +292,27 @@ class Notification(models.Model):
         verbose_name_plural='Уведомления'
     def __str__(self):
         return f'{self.user}: {self.title}'
+
+
+class SiteVisit(models.Model):
+    """Privacy-minimal first-party pageview; no IP, user ID, cookie or raw search text."""
+    path = models.CharField(max_length=500)
+    source = models.CharField(max_length=100, default='direct')
+    campaign = models.CharField(max_length=80, blank=True)
+    referrer_host = models.CharField(max_length=255, blank=True)
+    city = models.ForeignKey(City, on_delete=models.SET_NULL, null=True, blank=True, related_name='site_visits')
+    has_search_query = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at',)
+        indexes = [
+            models.Index(fields=('created_at',), name='sitevisit_time_idx'),
+            models.Index(fields=('path', 'created_at'), name='sitevisit_path_time_idx'),
+            models.Index(fields=('source', 'created_at'), name='sitevisit_src_time_idx'),
+        ]
+        verbose_name = 'Просмотр страницы'
+        verbose_name_plural = 'Просмотры страниц'
+
+    def __str__(self):
+        return f'{self.path} — {self.created_at:%Y-%m-%d %H:%M}'

@@ -7,6 +7,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-this-before-production")
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+# Keep disabled on foreign test hosting; enable after deployment to Russian infrastructure.
+ANALYTICS_ENABLED = os.getenv("ANALYTICS_ENABLED", "False").lower() == "true"
+IP_GEOLOCATION_URL = os.getenv("IP_GEOLOCATION_URL", "").strip()
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -41,6 +44,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "axes.middleware.AxesMiddleware",
+    "market.middleware.SiteAnalyticsMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

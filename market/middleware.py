@@ -1,10 +1,14 @@
 import ipaddress
 import logging
+import re
+from urllib.parse import urlparse
+
+from django.conf import settings
 
 import requests
 from django.utils.text import slugify
 
-from .models import City
+from .models import City, SiteVisit
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +36,12 @@ def detect_region(request):
     ip = _client_ip(request)
     if not ip:
         return
+    endpoint = getattr(settings, "IP_GEOLOCATION_URL", "").strip()
+    if not endpoint:
+        # Never send visitor IP addresses to a third-party geolocation service by default.
+        return
     try:
-        response = requests.get(f"https://ipapi.co/{ip}/json/", timeout=(0.6, 1.4), headers={"User-Agent": "TrudVsem/1.0"})
+        response = requests.get(endpoint.format(ip=ip), timeout=(0.6, 1.4), headers={"User-Agent": "TrudVsem/1.0"})
         if response.status_code != 200:
             return
         data = response.json()
@@ -59,3 +67,65 @@ class AutoRegionMiddleware:
     def __call__(self, request):
         detect_region(request)
         return self.get_response(request)
+
+
+
+class SiteAnalyticsMiddleware:
+    """Optional first-party analytics. Stores page paths and coarse sources only."""
+
+    PUBLIC_PREFIXES = (
+        '/catalog/', '/city/', '/category/', '/listing/',
+        '/employer/', '/candidates/', '/candidate/', '/pricing/',
+    )
+    BOT_MARKERS = ('bot', 'crawler', 'spider', 'facebookexternalhit', 'vkshare', 'preview')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    @staticmethod
+    def _campaign_tag(value, max_length):
+        value = (value or '').strip()
+        if not value or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', value):
+            return ''
+        return value[:max_length].lower()
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if not getattr(settings, 'ANALYTICS_ENABLED', False):
+            return response
+        try:
+            self._record(request, response)
+        except Exception:
+            logger.exception('First-party analytics event could not be stored')
+        return response
+
+    def _record(self, request, response):
+        if request.method != 'GET' or response.status_code >= 400:
+            return
+        path = request.path
+        if path != '/' and not path.startswith(self.PUBLIC_PREFIXES):
+            return
+        user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
+        if any(marker in user_agent for marker in self.BOT_MARKERS):
+            return
+
+        referrer_host = ''
+        try:
+            referrer_host = (urlparse(request.META.get('HTTP_REFERER', '')).hostname or '')[:255]
+        except ValueError:
+            pass
+
+        utm_source = self._campaign_tag(request.GET.get('utm_source'), 80)
+        source = f'utm:{utm_source}' if utm_source else (referrer_host or 'direct')
+        campaign = self._campaign_tag(request.GET.get('utm_campaign'), 80)
+        city_slug = request.session.get('active_city_slug')
+        city = City.objects.filter(slug=city_slug).only('id').first() if city_slug else None
+
+        SiteVisit.objects.create(
+            path=path[:500],
+            source=source[:100],
+            campaign=campaign,
+            referrer_host=referrer_host,
+            city=city,
+            has_search_query=bool(request.GET.get('q', '').strip()),
+        )
