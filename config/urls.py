@@ -10,5 +10,5 @@ urlpatterns = [
  path('login/', views.login_view, name='login'), path('logout/', views.logout_view, name='logout'),
  path('legal/terms/', views.terms, name='terms'), path('legal/privacy/', views.privacy, name='privacy'),
  path('pricing/', views.pricing, name='pricing'), path('go/<int:pk>/', views.go_referral, name='go_referral'), path('listing/<int:pk>/comment/', views.add_comment, name='add_comment'),
- path('listing/<int:pk>/publish/', views.publish_listing, name='publish_listing'), path('listing/<int:pk>/apply/', views.apply_to_listing, name='apply_to_listing'),
+ path('listing/<int:pk>/publish/', views.publish_listing, name='publish_listing'), path('listing/<int:pk>/apply/', views.apply_to_listing, name='apply_to_listing'), path('application/<int:application_id>/status/', views.update_application_status, name='update_application_status'),
 ]
