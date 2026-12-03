@@ -84,6 +84,32 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(created.status, 'moderation')
         self.assertEqual(created.category, self.leaf.name)
 
+    def test_listing_accepts_free_text_profession_without_catalog_match(self):
+        self.client.force_login(self.user)
+        response=self.client.post('/create/', {'kind':'service','title':'Нужен помощник по участку','description':'Уборка и вывоз веток','city':str(self.city.pk),'category_ref':'Уборщик территории','distribution_scope':'one','privacy_consent':'on'})
+        self.assertRedirects(response, reverse('dashboard'))
+        created=Listing.objects.get(title='Нужен помощник по участку')
+        self.assertEqual(created.category,'Уборщик территории')
+        self.assertIsNone(created.category_ref)
+
+    def test_browser_city_detection_sets_active_city(self):
+        response=self.client.post(reverse('detect_city'), {'city_name':'Пермь'})
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(response.json()['ok'])
+        self.assertEqual(self.client.session.get('active_city_slug'),self.city.slug)
+
+    def test_browser_city_detection_does_not_accept_unknown_city(self):
+        response=self.client.post(reverse('detect_city'), {'city_name':'Несуществующий город'})
+        self.assertEqual(response.status_code,200)
+        self.assertFalse(response.json()['ok'])
+        self.assertNotIn('active_city_slug',self.client.session)
+
+    def test_homepage_prioritizes_creating_an_ad(self):
+        response=self.client.get('/')
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Разместить объявление')
+        self.assertContains(response,'Что хотите разместить?')
+
     def test_catalog_search_and_filters(self):
         response = self.client.get('/catalog/?q=протечку&city=perm&kind=service&category=leaks')
         self.assertEqual(response.status_code, 200)
