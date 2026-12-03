@@ -89,3 +89,18 @@ class ApplicationMessageForm(forms.Form):
         label='Сообщение',
         widget=forms.Textarea(attrs={'rows':3,'placeholder':'Напишите сообщение работодателю или кандидату…','maxlength':3000}),
     )
+
+
+class ReviewForm(forms.Form):
+    rating=forms.TypedChoiceField(
+        choices=[(str(value),f'{value} из 5') for value in range(5,0,-1)],
+        coerce=int,
+        label='Оценка',
+        widget=forms.Select(),
+    )
+    body=forms.CharField(
+        max_length=2000,
+        required=False,
+        label='Комментарий',
+        widget=forms.Textarea(attrs={'rows':5,'placeholder':'Опишите, как прошло сотрудничество — без личных контактов и оскорблений.'}),
+    )
