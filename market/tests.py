@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from unittest.mock import patch
@@ -264,3 +264,28 @@ class PlatformSmokeTests(TestCase):
         self.assertNotContains(response, 'Скрытое объявление')
         self.assertContains(response, 'активных объявлений')
         self.assertEqual(response.context['listing_count'], 1)
+
+    def test_job_applications_are_saved_once_and_visible_in_dashboard(self):
+        job = Listing.objects.create(author=self.user, kind='job', title='Работа в офисе', description='Полная занятость', city=self.city, status='published')
+        candidate = User.objects.create_user(username='candidate', password='StrongPass123!')
+        self.client.force_login(candidate)
+        response = self.client.post(reverse('apply_to_listing', args=[job.pk]), {'message':'Есть опыт работы'})
+        self.assertRedirects(response, reverse('listing_detail', args=[job.pk]))
+        self.assertEqual(Application.objects.filter(listing=job, applicant=candidate).count(), 1)
+        self.client.post(reverse('apply_to_listing', args=[job.pk]), {'message':'Повторный отклик'})
+        self.assertEqual(Application.objects.filter(listing=job, applicant=candidate).count(), 1)
+        self.client.get(reverse('dashboard'))
+        self.assertEqual(Application.objects.get(listing=job, applicant=candidate).message, 'Есть опыт работы')
+
+    def test_listing_owner_cannot_apply_to_own_job(self):
+        job = Listing.objects.create(author=self.user, kind='job', title='Моя вакансия', description='Описание', city=self.city, status='published')
+        self.client.force_login(self.user)
+        self.client.post(reverse('apply_to_listing', args=[job.pk]), {'message':'Сам откликаюсь'})
+        self.assertFalse(Application.objects.filter(listing=job, applicant=self.user).exists())
+
+    def test_catalog_supports_salary_schedule_district_and_sort_filters(self):
+        Listing.objects.create(author=self.user, kind='job', title='Вакансия с оплатой', description='Тест', city=self.city, salary_from=80000, salary_to=100000, schedule='Сменный график', location_details='Индустриальный район', status='published')
+        response=self.client.get('/catalog/?salary_min=70000&salary_max=110000&schedule=сменный&district=Индустриальный&sort=salary_high')
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Вакансия с оплатой')
+        self.assertEqual(response.context['sort'],'salary_high')
