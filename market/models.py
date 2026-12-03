@@ -276,3 +276,19 @@ class ListingReport(models.Model):
         verbose_name_plural='Жалобы на объявления'
     def __str__(self):
         return f'Жалоба #{self.pk}: {self.listing}'
+
+
+class Notification(models.Model):
+    user=models.ForeignKey(User,on_delete=models.CASCADE,related_name='notifications')
+    title=models.CharField(max_length=160)
+    body=models.CharField(max_length=300,blank=True)
+    url=models.CharField(max_length=500,blank=True)
+    is_read=models.BooleanField(default=False)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=('-created_at',)
+        indexes=[models.Index(fields=('user','is_read','created_at'),name='user_notif_unread_idx')]
+        verbose_name='Уведомление'
+        verbose_name_plural='Уведомления'
+    def __str__(self):
+        return f'{self.user}: {self.title}'
