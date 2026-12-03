@@ -32,6 +32,8 @@ def select_region(request):
             selected = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
             if selected:
                 target = reverse('city', kwargs={'slug': selected.slug})
+            else:
+                target = reverse('catalog')
         return redirect(target)
     return redirect('home')
 
