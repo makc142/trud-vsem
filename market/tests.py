@@ -289,3 +289,24 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Вакансия с оплатой')
         self.assertEqual(response.context['sort'],'salary_high')
+
+    def test_listing_owner_can_update_application_status(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Вакансия',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='applicant',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        self.client.force_login(self.user)
+        response=self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'accepted'})
+        self.assertRedirects(response,reverse('dashboard'))
+        application.refresh_from_db()
+        self.assertEqual(application.status,'accepted')
+
+    def test_other_user_cannot_update_application_status(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Вакансия',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='applicant',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        stranger=User.objects.create_user(username='stranger',password='StrongPass123!')
+        self.client.force_login(stranger)
+        response=self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'accepted'})
+        self.assertEqual(response.status_code,404)
+        application.refresh_from_db()
+        self.assertEqual(application.status,'new')
