@@ -33,10 +33,14 @@ def select_region(request):
             city = City.objects.filter(slug=slug, is_active=True).first()
             if city:
                 request.session['active_city_slug'] = city.slug
+                request.session['_region_selected_manually'] = True
+                request.session.pop('_region_auto_detected', None)
             else:
                 messages.error(request, 'Выберите город из списка.')
         else:
             request.session.pop('active_city_slug', None)
+            request.session['_region_selected_manually'] = True
+            request.session.pop('_region_auto_detected', None)
         target = request.POST.get('next', '')
         if not target.startswith('/') or target.startswith('//'):
             target = '/'
@@ -200,6 +204,26 @@ def dashboard(request):
     profile,_=CandidateProfile.objects.get_or_create(user=request.user)
     public_candidate_ids=set(CandidateProfile.objects.filter(public=True,user__is_active=True).values_list('user_id',flat=True))
     return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent,'candidate_profile':profile,'public_candidate_ids':public_candidate_ids})
+def profession_suggestions(request):
+    query=(request.GET.get('q') or '').strip()
+    if len(query)<2:
+        return JsonResponse({'results':[]})
+    term=re.escape(query)
+    category_names=Category.objects.filter(is_active=True,children__isnull=True,name__iregex=term).order_by('name').values_list('name',flat=True)[:12]
+    listing_names=Listing.objects.filter(status='published',category__iregex=term).order_by('category').values_list('category',flat=True).distinct()[:12]
+    results=[]
+    seen=set()
+    for name in list(category_names)+list(listing_names):
+        value=(name or '').strip()
+        key=value.casefold()
+        if value and key not in seen:
+            seen.add(key)
+            results.append(value)
+        if len(results)>=12:
+            break
+    return JsonResponse({'results':results})
+
+
 def candidate_directory(request):
     qs=CandidateProfile.objects.filter(public=True,user__is_active=True).select_related('user','city')
     city_slug=request.GET.get('city') if 'city' in request.GET else request.session.get('active_city_slug','')
@@ -253,7 +277,7 @@ def add_comment(request,pk):
     if form.is_valid(): c=form.save(commit=False); c.listing=listing; c.author=request.user; c.save(); messages.success(request,'Комментарий добавлен.')
     return redirect('listing_detail',pk=pk)
 def terms(request): return render(request,'market/legal.html',{'title':'Пользовательское соглашение','body':'Используя платформу, пользователь обязуется размещать достоверную информацию, соблюдать законодательство РФ и правила площадки. Объявления могут проходить модерацию, временно скрываться или удаляться при нарушении правил. Платформа предоставляет технические инструменты публикации и взаимодействия пользователей и не становится стороной сделок между заказчиками и исполнителями. Перед коммерческим запуском этот документ необходимо дополнить реквизитами оператора и проверить с юристом.'})
-def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'Оператор обрабатывает данные, необходимые для регистрации, размещения объявлений, связи пользователей, оплаты и обеспечения безопасности. Данные не должны публиковаться без законного основания. Пользователь может обратиться к оператору по вопросам доступа, исправления и удаления данных в пределах применимого законодательства. Перед запуском необходимо указать юридическое лицо или ИП, адрес оператора, состав данных, сроки хранения, основания обработки и контакты для обращений.'})
+def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'Оператор обрабатывает данные, необходимые для регистрации, размещения объявлений, связи пользователей, оплаты и обеспечения безопасности. Для предварительного определения города может обрабатываться IP-адрес и передаваться сервису IP-геолокации; определяется приблизительное местоположение, а не точный адрес. Пользователь может в любой момент вручную выбрать другой город или отключить автоматический выбор, выбрав «Вся Россия». Данные не должны публиковаться без законного основания. Пользователь может обратиться к оператору по вопросам доступа, исправления и удаления данных в пределах применимого законодательства. Перед запуском необходимо указать юридическое лицо или ИП, адрес оператора, состав данных, сроки хранения, основания обработки и контакты для обращений.'})
 def pricing(request): return render(request,'market/pricing.html',{'plans':PricingPlan.objects.filter(is_active=True)})
 def go_referral(request,pk):
     link=get_object_or_404(ReferralLink,pk=pk,is_active=True)
