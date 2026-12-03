@@ -1,4 +1,4 @@
-{% extends 'market/base.html' %}{% block content %}
+{% extends 'market/base.html' %}{% block robots_meta %}noindex,nofollow{% endblock %}{% block content %}
 <section class="pagehero"><div class="eyebrow">ЛИЧНЫЕ СООБЩЕНИЯ</div><h1>Переписки</h1><p>Общайтесь с работодателями и кандидатами внутри платформы. Контакты и история откликов остаются привязаны к объявлению.</p></section>
 <section class="section"><div class="message-list">
 {% for item in conversations %}
