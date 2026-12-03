@@ -825,12 +825,18 @@ class PlatformSmokeTests(TestCase):
 
     def test_login_is_temporarily_locked_after_five_failed_attempts(self):
         User.objects.create_user(username='lockout_tester', password='StrongPass123!')
-        for _ in range(5):
+        for _ in range(4):
             response = self.client.post(reverse('login'), {
                 'username': 'lockout_tester',
                 'password': 'incorrect-password',
             })
             self.assertEqual(response.status_code, 200)
+        # Axes blocks the fifth failed attempt itself.
+        response = self.client.post(reverse('login'), {
+            'username': 'lockout_tester',
+            'password': 'incorrect-password',
+        })
+        self.assertEqual(response.status_code, 429)
         response = self.client.post(reverse('login'), {
             'username': 'lockout_tester',
             'password': 'incorrect-password',
