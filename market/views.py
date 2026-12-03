@@ -72,10 +72,25 @@ def select_region(request):
 
 def home(request):
     city = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
-    listings = _city_listings(Listing.objects.filter(status='published', publish_to_site=True).exclude(kind='partner').select_related('city','author'), city).order_by('-created_at')[:6]
-    categories = Category.objects.filter(parent__isnull=True, is_active=True).exclude(name='Партнёрские программы').prefetch_related('children__children')
-    banners = BannerAd.objects.filter(is_active=True, placement='home_top')
-    return render(request, 'market/home.html', {'listings': listings, 'categories': categories, 'banners': banners, 'active_city': city})
+    listings = _city_listings(
+        Listing.objects.filter(status='published', publish_to_site=True)
+        .exclude(kind='partner').select_related('city', 'author'), city
+    ).order_by('-created_at')[:6]
+    categories = Category.objects.filter(parent__isnull=True, is_active=True).exclude(
+        name='Партнёрские программы'
+    ).prefetch_related('children__children')
+    now = timezone.now()
+    active_banners = BannerAd.objects.filter(is_active=True, placement__in=['home_top', 'home_middle']).filter(
+        Q(starts_at__isnull=True) | Q(starts_at__lte=now),
+        Q(ends_at__isnull=True) | Q(ends_at__gte=now),
+    )
+    return render(request, 'market/home.html', {
+        'listings': listings,
+        'categories': categories,
+        'banners_top': active_banners.filter(placement='home_top'),
+        'banners_middle': active_banners.filter(placement='home_middle'),
+        'active_city': city,
+    })
 
 
 @user_passes_test(lambda user: user.is_active and user.is_staff)

@@ -12,6 +12,24 @@ from .models import City, SiteVisit
 
 logger = logging.getLogger(__name__)
 
+_CITY_ALIASES = {
+    'moscow': 'Москва', 'moscow city': 'Москва',
+    'saint petersburg': 'Санкт-Петербург', 'st petersburg': 'Санкт-Петербург',
+    'perm': 'Пермь', 'kazan': 'Казань', 'yekaterinburg': 'Екатеринбург',
+    'ekaterinburg': 'Екатеринбург', 'novosibirsk': 'Новосибирск',
+    'nizhny novgorod': 'Нижний Новгород', 'rostov-on-don': 'Ростов-на-Дону',
+    'ufa': 'Уфа', 'samara': 'Самара', 'krasnodar': 'Краснодар',
+    'chelyabinsk': 'Челябинск', 'krasnoyarsk': 'Красноярск',
+    'volgograd': 'Волгоград', 'omsk': 'Омск', 'voronezh': 'Воронеж',
+    'tyumen': 'Тюмень', 'izhevsk': 'Ижевск', 'barnaul': 'Барнаул',
+    'irkutsk': 'Иркутск', 'khabarovsk': 'Хабаровск', 'vladivostok': 'Владивосток',
+    'makhachkala': 'Махачкала', 'tomsk': 'Томск', 'orenburg': 'Оренбург',
+    'kaliningrad': 'Калининград', 'sochi': 'Сочи', 'tolyatti': 'Тольятти',
+    'naberezhnye chelny': 'Набережные Челны', 'saratov': 'Саратов',
+    'penza': 'Пенза', 'tula': 'Тула', 'kursk': 'Курск', 'stavropol': 'Ставрополь',
+    'yakutsk': 'Якутск', 'chita': 'Чита',
+}
+
 
 def _client_ip(request):
     forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
@@ -50,9 +68,10 @@ def detect_region(request):
         city_name = (data.get("city") or "").strip()
         if not city_name:
             return
-        city = City.objects.filter(is_active=True, slug=slugify(city_name)).first()
+        normalized_name = _CITY_ALIASES.get(city_name.casefold(), city_name)
+        city = City.objects.filter(is_active=True, name__iexact=normalized_name).first()
         if city is None:
-            city = City.objects.filter(is_active=True, name__iexact=city_name).first()
+            city = City.objects.filter(is_active=True, slug=slugify(normalized_name, allow_unicode=True)).first()
         if city:
             session["active_city_slug"] = city.slug
             session["_region_auto_detected"] = True

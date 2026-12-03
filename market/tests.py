@@ -81,6 +81,17 @@ class PlatformSmokeTests(TestCase):
         self.assertNotContains(response, 'Партнёрские программы')
         self.assertNotContains(response, 'Продвижение')
 
+    def test_homepage_has_clear_publish_flow_all_social_channels_and_ad_slots(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        for label in ('VK', 'OK', 'MAX', 'TG', 'Дзен'):
+            self.assertContains(response, label)
+        self.assertContains(response, 'Что вы хотите предложить?')
+        self.assertContains(response, 'Место для вашего бренда')
+        self.assertNotContains(response, 'Определяем ваш город автоматически')
+        self.assertNotContains(response, 'АКТУАЛЬНЫЕ ПРЕДЛОЖЕНИЯ')
+        self.assertContains(response, 'СВЕЖИЕ ПРЕДЛОЖЕНИЯ')
+
     def test_admin_metrics_are_staff_only_and_show_platform_counts(self):
         response = self.client.get('/admin/metrics/')
         self.assertEqual(response.status_code, 302)
@@ -233,7 +244,7 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get('/')
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Разместить объявление')
-        self.assertContains(response,'Что хотите разместить?')
+        self.assertContains(response,'Что вы хотите предложить?')
 
     def test_catalog_search_and_filters(self):
         response = self.client.get('/catalog/?q=протечку&city=perm&kind=service&category=leaks')
@@ -509,6 +520,7 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response,'candidate')
 
 
+    @override_settings(IP_GEOLOCATION_URL='')
     def test_ip_geolocation_is_disabled_without_a_local_provider(self):
         with patch('market.middleware.requests.get') as geo:
             response = self.client.get('/', REMOTE_ADDR='8.8.8.8')
@@ -525,6 +537,17 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(self.client.session.get('active_city_slug'),self.city.slug)
         self.assertTrue(self.client.session.get('_region_auto_detected'))
         geo.assert_called_once()
+
+    @override_settings(IP_GEOLOCATION_URL='https://geo.example.ru/{ip}')
+    def test_ip_geolocation_resolves_english_moscow_to_russian_city(self):
+        City.objects.create(name='Москва', region='Москва', slug='москва')
+        with patch('market.middleware.requests.get') as geo:
+            geo.return_value.status_code = 200
+            geo.return_value.json.return_value = {'country_code': 'RU', 'city': 'Moscow'}
+            response = self.client.get('/', REMOTE_ADDR='8.8.8.8')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.client.session.get('active_city_slug'), 'москва')
+        self.assertTrue(self.client.session.get('_region_auto_detected'))
 
     def test_ip_geolocation_does_not_override_manual_city(self):
         kazan=City.objects.create(name='Казань',region='Республика Татарстан',slug='kazan')
