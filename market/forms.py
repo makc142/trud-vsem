@@ -81,3 +81,11 @@ class CandidateProfileForm(forms.ModelForm):
         low,high=cleaned.get('salary_min'),cleaned.get('salary_max')
         if low and high and low>high: self.add_error('salary_max','Зарплата «до» не может быть меньше зарплаты «от».')
         return cleaned
+
+
+class ApplicationMessageForm(forms.Form):
+    body=forms.CharField(
+        max_length=3000,
+        label='Сообщение',
+        widget=forms.Textarea(attrs={'rows':3,'placeholder':'Напишите сообщение работодателю или кандидату…','maxlength':3000}),
+    )
