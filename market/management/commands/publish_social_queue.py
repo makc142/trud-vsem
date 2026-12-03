@@ -29,6 +29,8 @@ def send_publication(publication):
         return None
 
     if channel.platform == 'telegram':
+        if len(publication.post_text)>4096:
+            raise ValueError('Текст превышает лимит Telegram в 4096 символов. Сократите описание объявления.')
         result = _post_json(
             f'https://api.telegram.org/bot{token}/sendMessage',
             {'chat_id': channel.external_id, 'text': publication.post_text, 'disable_web_page_preview': 'false'},
@@ -39,9 +41,18 @@ def send_publication(publication):
         return str(message.get('message_id', ''))
 
     if channel.platform == 'vk':
-        owner_id = channel.external_id.strip()
-        if owner_id.isdigit():
-            owner_id = '-' + owner_id
+        raw_id = channel.external_id.strip()
+        if raw_id.isdigit():
+            owner_id = '-' + raw_id
+        elif re.fullmatch(r'-(?:[0-9]+)', raw_id):
+            owner_id = raw_id
+        else:
+            match = re.fullmatch(r'(?:club|public|group)([0-9]+)', raw_id, flags=re.IGNORECASE)
+            if not match:
+                raise ValueError('Для VK укажите числовой ID сообщества или club123/public123.')
+            owner_id = '-' + match.group(1)
+        if len(publication.post_text)>15000:
+            raise ValueError('Текст превышает допустимую длину поста VK. Сократите описание объявления.')
         result = _post_json(
             'https://api.vk.com/method/wall.post',
             {'owner_id': owner_id, 'from_group': 1, 'message': publication.post_text, 'access_token': token, 'v': '5.199'},
