@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Publication, Payment, ReferralClick
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, ReferralClick
 from .distribution import queue_social_publications
 admin.site.site_header='Труд всем · Управление платформой'
 admin.site.site_title='Труд всем'
@@ -67,3 +67,19 @@ class ApplicationMessageAdmin(admin.ModelAdmin):
     list_filter=('created_at','read_at')
     search_fields=('body','sender__username','application__listing__title')
     readonly_fields=('created_at','read_at')
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display=('reviewee','reviewer','rating','application','is_published','created_at')
+    list_filter=('rating','is_published','created_at')
+    search_fields=('reviewee__username','reviewer__username','body','application__listing__title')
+    actions=['publish_reviews','hide_reviews']
+    @admin.action(description='Опубликовать выбранные отзывы')
+    def publish_reviews(self,request,queryset):
+        count=queryset.update(is_published=True)
+        self.message_user(request,f'Опубликовано отзывов: {count}.')
+    @admin.action(description='Скрыть выбранные отзывы')
+    def hide_reviews(self,request,queryset):
+        count=queryset.update(is_published=False)
+        self.message_user(request,f'Скрыто отзывов: {count}.')
