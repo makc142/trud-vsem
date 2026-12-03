@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, ListingReport
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, Notification, ListingReport
 from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm, ListingReportForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
@@ -164,6 +164,7 @@ def apply_to_listing(request,pk):
         if created:
             if application.message:
                 ApplicationMessage.objects.create(application=application,sender=request.user,body=application.message)
+            Notification.objects.create(user=listing.author,title='Новый запрос на объявление' if listing.kind=='service' else 'Новый отклик',body=f'Поступил отклик на «{listing.title}».',url=reverse('application_conversation',args=[application.pk]))
             messages.success(request,'Запрос отправлен владельцу объявления.' if listing.kind=='service' else 'Отклик отправлен работодателю.')
         else:
             messages.info(request,'Вы уже откликались на эту вакансию.')
@@ -189,6 +190,7 @@ def update_application_status(request, application_id):
     else:
         application.status=new_status
         application.save(update_fields=['status','updated_at'])
+        Notification.objects.create(user=application.applicant,title='Изменился статус отклика',body=f'Статус по объявлению «{application.listing.title}»: {application.get_status_display()}.',url=reverse('application_conversation',args=[application.pk]))
         messages.success(request,'Статус отклика обновлён.')
     return redirect('dashboard')
 
@@ -316,6 +318,31 @@ def report_listing(request, pk):
 
 
 @login_required
+def my_notifications(request):
+    notifications=Notification.objects.filter(user=request.user)
+    page_obj=Paginator(notifications,30).get_page(request.GET.get('page',1))
+    return render(request,'market/notifications.html',{'notifications':page_obj.object_list,'page_obj':page_obj})
+
+
+@login_required
+def open_notification(request, notification_id):
+    notification=get_object_or_404(Notification,pk=notification_id,user=request.user)
+    if not notification.is_read:
+        notification.is_read=True
+        notification.save(update_fields=['is_read'])
+    if notification.url and url_has_allowed_host_and_scheme(notification.url,allowed_hosts={request.get_host()},require_https=request.is_secure()):
+        return redirect(notification.url)
+    return redirect('my_notifications')
+
+
+@login_required
+@require_POST
+def mark_notifications_read(request):
+    Notification.objects.filter(user=request.user,is_read=False).update(is_read=True)
+    return redirect('my_notifications')
+
+
+@login_required
 def my_favorites(request):
     favorites=Favorite.objects.filter(user=request.user,listing__status='published').select_related('listing','listing__city','listing__author')
     page_obj=Paginator(favorites,20).get_page(request.GET.get('page',1))
@@ -380,6 +407,8 @@ def application_conversation(request, application_id):
                 body=form.cleaned_data['body'].strip(),
             )
             application.save(update_fields=['updated_at'])
+            recipient=application.applicant if request.user.pk==application.listing.author_id else application.listing.author
+            Notification.objects.create(user=recipient,title='Новое сообщение',body=f'Новое сообщение по объявлению «{application.listing.title}».',url=reverse('application_conversation',args=[application.pk]))
             return redirect('application_conversation',application_id=application.pk)
         messages.error(request,'Введите сообщение длиной не более 3000 символов.')
     else:
