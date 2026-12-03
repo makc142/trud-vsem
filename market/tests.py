@@ -15,6 +15,36 @@ from market.admin import ListingAdmin
 from unittest.mock import patch
 
 
+class JobPostingStructuredDataTests(TestCase):
+    def test_public_job_page_includes_safe_jobposting_json_ld(self):
+        city = City.objects.create(name='Пермь', region='Пермский край', slug='perm-seo')
+        author = User.objects.create_user(username='employer_seo', password='StrongPass123!')
+        listing = Listing.objects.create(
+            author=author, kind='job', title='Инженер </script><script>alert(1)</script>',
+            description='Работа в Перми', city=city, status='published',
+        )
+        response = self.client.get(reverse('listing_detail', args=[listing.pk]))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        parts = html.split('<script type="application/ld+json">', 1)
+        self.assertEqual(len(parts), 2)
+        json_text = parts[1].split('</script>', 1)[0]
+        schema = json.loads(json_text)
+        self.assertEqual(schema['@type'], 'JobPosting')
+        self.assertEqual(schema['jobLocation']['address']['addressLocality'], 'Пермь')
+        self.assertIn('\\u003c/script\\u003e', json_text)
+
+    def test_service_page_does_not_claim_to_be_a_job_posting(self):
+        city = City.objects.create(name='Пермь', region='Пермский край', slug='perm-service')
+        author = User.objects.create_user(username='service_author', password='StrongPass123!')
+        listing = Listing.objects.create(
+            author=author, kind='service', title='Сантехник', description='Услуги',
+            city=city, status='published',
+        )
+        response = self.client.get(reverse('listing_detail', args=[listing.pk]))
+        self.assertNotContains(response, 'JobPosting')
+
+
 class PlatformSmokeTests(TestCase):
     def setUp(self):
         self.city = City.objects.create(name='Пермь', region='Пермский край', slug='perm')

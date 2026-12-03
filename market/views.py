@@ -173,7 +173,32 @@ def listing_detail(request,pk):
     my_application=listing.applications.filter(applicant=request.user).first() if request.user.is_authenticated else None
     already_applied=bool(my_application)
     is_favorite=request.user.is_authenticated and Favorite.objects.filter(user=request.user,listing=listing).exists()
-    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral})
+    job_schema = None
+    if listing.kind == 'job' and not listing.anonymous:
+        job_schema = {
+            '@context': 'https://schema.org',
+            '@type': 'JobPosting',
+            'title': listing.title,
+            'description': listing.description,
+            'datePosted': listing.created_at.isoformat(),
+            'hiringOrganization': {
+                '@type': 'Organization',
+                'name': listing.display_author,
+            },
+            'jobLocation': {
+                '@type': 'Place',
+                'address': {
+                    '@type': 'PostalAddress',
+                    'addressLocality': listing.city.name,
+                    'addressRegion': listing.city.region,
+                    'addressCountry': 'RU',
+                },
+            },
+            'url': request.build_absolute_uri(reverse('listing_detail', args=[listing.pk])),
+        }
+        # Escape HTML-significant characters so user text cannot terminate the JSON-LD script.
+        job_schema = json.dumps(job_schema, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral,'job_schema':job_schema})
 @login_required
 def apply_to_listing(request,pk):
     listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig','service'])
