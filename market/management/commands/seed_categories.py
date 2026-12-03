@@ -61,7 +61,15 @@ TREE = {
 
 class Command(BaseCommand):
     help = 'Создать расширенный каталог рубрик и тарифы размещения'
+    def add_arguments(self, parser):
+        parser.add_argument('--force', action='store_true', help='Пересоздать/обновить всю структуру рубрик и тарифов.')
+
     def handle(self, *args, **kwargs):
+        # The command is also run on every container start. Avoid thousands of
+        # unnecessary SQLite writes when the catalogue has already been seeded.
+        if not kwargs.get('force') and Category.objects.filter(slug=self.slug('Работа'), parent__isnull=True).exists() and PricingPlan.objects.filter(code='one-standard').exists():
+            self.stdout.write('Каталог и тарифы уже заполнены; пропускаю повторное обновление.')
+            return
         # Seed the full hierarchy in one transaction to avoid hundreds of
         # individual SQLite commits during a cold start.
         with transaction.atomic():
