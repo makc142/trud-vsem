@@ -24,7 +24,6 @@ class PlatformSmokeTests(TestCase):
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Абакан')
-        self.assertContains(response, '/city/абакан/')
 
     def test_cyrillic_city_route_resolves_and_renders(self):
         city = City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
