@@ -3,41 +3,67 @@ from django.contrib.auth import login,authenticate,logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q
-from django.utils import timezone
-from django.http import Http404, JsonResponse
+from django.http import JsonResponse
 from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick
 from .forms import RegisterForm,ListingForm,CommentForm
 
+def _city_listings(qs, city):
+    if city:
+        qs = qs.filter(Q(distribution_scope='one', city=city) | Q(distribution_scope='selected', target_cities=city) | Q(distribution_scope='all')).distinct()
+    return qs
+
+def select_region(request):
+    if request.method == 'POST':
+        slug = request.POST.get('city', '').strip()
+        if slug:
+            city = City.objects.filter(slug=slug, is_active=True).first()
+            if city:
+                request.session['active_city_slug'] = city.slug
+            else:
+                messages.error(request, 'Выберите город из списка.')
+        else:
+            request.session.pop('active_city_slug', None)
+        target = request.POST.get('next', '')
+        if not target.startswith('/') or target.startswith('//'):
+            target = '/'
+        return redirect(target)
+    return redirect('home')
+
 def home(request):
-    listings=Listing.objects.filter(status='published').select_related('city','author').order_by('-created_at')[:8]
+    city = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
+    listings=_city_listings(Listing.objects.filter(status='published').select_related('city','author'), city).order_by('-created_at')[:8]
     cities=City.objects.filter(is_active=True).order_by('name')[:18]
     partners=PartnerProgram.objects.filter(is_active=True)
     categories=Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children')
     banners=BannerAd.objects.filter(is_active=True,placement='home_top')
-    return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners})
+    return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners,'active_city':city})
 def catalog(request):
     qs=Listing.objects.filter(status='published').select_related('city')
-    q=request.GET.get('q',''); city=request.GET.get('city',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')
+    q=request.GET.get('q',''); city_slug=request.GET.get('city') or request.session.get('active_city_slug',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')
+    city = City.objects.filter(slug=city_slug,is_active=True).first() if city_slug else None
+    if city_slug and not city:
+        city_slug = ''
     if q: qs=qs.filter(Q(title__icontains=q)|Q(description__icontains=q)|Q(category__icontains=q))
-    if city: qs=qs.filter(Q(distribution_scope='one', city__slug=city)|Q(distribution_scope='selected', target_cities__slug=city)|Q(distribution_scope='all')).distinct()
+    qs=_city_listings(qs, city)
     if kind: qs=qs.filter(kind=kind)
     if category: qs=qs.filter(category_ref__slug=category)
-    return render(request,'market/catalog.html',{'listings':qs.order_by('-created_at'),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city,'selected_kind':kind,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog')})
+    return render(request,'market/catalog.html',{'listings':qs.order_by('-created_at'),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
-    listings=Listing.objects.filter(status='published').filter(Q(distribution_scope='one', city=city)|Q(distribution_scope='selected', target_cities=city)|Q(distribution_scope='all')).distinct().order_by('-created_at')
+    listings=_city_listings(Listing.objects.filter(status='published').select_related('city'),city).order_by('-created_at')
     banners=BannerAd.objects.filter(is_active=True,placement='city')
     return render(request,'market/city.html',{'city':city,'listings':listings,'banners':banners})
 def category_page(request,slug):
     category=get_object_or_404(Category,slug=slug,is_active=True)
-    # Собираем все уровни вложенности, чтобы страница группы показывала объявления её специализаций.
     ids = [category.id]
     frontier = [category.id]
     while frontier:
         children = list(Category.objects.filter(parent_id__in=frontier, is_active=True).values_list('id', flat=True))
         ids.extend(children)
         frontier = children
-    listings=Listing.objects.filter(status='published',category_ref_id__in=ids).select_related('city').order_by('-created_at')
+    listings=Listing.objects.filter(status='published',category_ref_id__in=ids).select_related('city')
+    city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
+    listings=_city_listings(listings,city).order_by('-created_at')
     banners=BannerAd.objects.filter(is_active=True,placement='category')
     descendants = Category.objects.filter(parent=category, is_active=True).prefetch_related('children')
     return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':listings,'banners':banners})
@@ -102,7 +128,5 @@ def publish_listing(request,pk):
     if obj.status=='draft': obj.status='moderation'; obj.save(update_fields=['status'])
     messages.info(request,'Объявление отправлено на модерацию. Публикация в соцсетях доступна после подключения официальных API и прав каналов.')
     return redirect('dashboard')
-
-
 def health(request):
     return JsonResponse({'status': 'ok'})
