@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, Publication, Payment, ReferralClick
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Publication, Payment, ReferralClick
 from .distribution import queue_social_publications
 admin.site.site_header='Труд всем · Управление платформой'
 admin.site.site_title='Труд всем'
@@ -59,3 +59,11 @@ class ApplicationAdmin(admin.ModelAdmin):
     @admin.action(description='Отклонить отклики')
     def mark_rejected(self,request,queryset): queryset.update(status='rejected')
 admin.site.register([Comment,Payment])
+
+
+@admin.register(ApplicationMessage)
+class ApplicationMessageAdmin(admin.ModelAdmin):
+    list_display=('application','sender','created_at','read_at')
+    list_filter=('created_at','read_at')
+    search_fields=('body','sender__username','application__listing__title')
+    readonly_fields=('created_at','read_at')
