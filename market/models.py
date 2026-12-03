@@ -139,6 +139,19 @@ class Comment(models.Model):
     created_at=models.DateTimeField(auto_now_add=True)
     def __str__(self): return f'Комментарий к {self.listing_id}'
 
+class Application(models.Model):
+    STATUS=[('new','Новый отклик'),('viewed','Просмотрен'),('accepted','Приглашён'),('rejected','Отклонён')]
+    listing=models.ForeignKey(Listing,on_delete=models.CASCADE,related_name='applications')
+    applicant=models.ForeignKey(User,on_delete=models.CASCADE,related_name='job_applications')
+    message=models.TextField(max_length=2000,blank=True)
+    status=models.CharField(max_length=20,choices=STATUS,default='new')
+    created_at=models.DateTimeField(auto_now_add=True)
+    updated_at=models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering=('-created_at',)
+        constraints=[models.UniqueConstraint(fields=('listing','applicant'),name='unique_listing_applicant')]
+    def __str__(self): return f'{self.applicant} → {self.listing}'
+
 class Publication(models.Model):
     STATUS=[('queued','В очереди'),('sent','Опубликовано'),('failed','Ошибка'),('skipped','Пропущено')]
     listing=models.ForeignKey(Listing,on_delete=models.CASCADE,related_name='publications')
