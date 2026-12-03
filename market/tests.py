@@ -29,7 +29,7 @@ class BreadcrumbStructuredDataTests(TestCase):
 
     def test_category_page_has_valid_breadcrumb_json_ld(self):
         category = Category.objects.create(name='Репетиторы', slug='tutors-breadcrumb')
-        response = self.client.get(reverse('category', kwargs={'slug': category.slug}))
+        response = self.client.get(reverse('category_path', kwargs={'category_path': category.url_path}))
         self.assertEqual(response.status_code, 200)
         scripts = response.content.decode().split('<script type="application/ld+json">')
         raw = next(part.split('</script>', 1)[0] for part in scripts[1:] if 'BreadcrumbList' in part)

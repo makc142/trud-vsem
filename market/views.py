@@ -238,7 +238,10 @@ def category_path_page(request, category_path):
 
 def category_page(request, slug):
     category = get_object_or_404(Category, slug=slug, is_active=True)
-    return redirect('category_path', category_path=category.url_path)
+    target = reverse('category_path', kwargs={'category_path': category.url_path})
+    if request.GET:
+        target += '?' + request.GET.urlencode()
+    return redirect(target)
 
 def listing_detail(request,pk):
     listing = get_object_or_404(Listing.objects.exclude(kind='partner'), pk=pk, status='published')
