@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Publication, Payment, ReferralClick
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, Publication, Payment, ReferralClick
 from .distribution import queue_social_publications
 admin.site.site_header='Труд всем · Управление платформой'
 admin.site.site_title='Труд всем'
@@ -46,4 +46,16 @@ class PublicationAdmin(admin.ModelAdmin):
         self.message_user(request, f'Возвращено в очередь: {count}.')
 @admin.register(ReferralClick)
 class ReferralClickAdmin(admin.ModelAdmin): list_display=('referral_link','city','source','created_at'); list_filter=('source','city','referral_link__partner')
+@admin.register(Application)
+class ApplicationAdmin(admin.ModelAdmin):
+    list_display=('listing','applicant','status','created_at')
+    list_filter=('status','created_at')
+    search_fields=('listing__title','applicant__username','applicant__email','message')
+    actions=['mark_viewed','mark_accepted','mark_rejected']
+    @admin.action(description='Отметить как просмотренные')
+    def mark_viewed(self,request,queryset): queryset.update(status='viewed')
+    @admin.action(description='Пригласить кандидатов')
+    def mark_accepted(self,request,queryset): queryset.update(status='accepted')
+    @admin.action(description='Отклонить отклики')
+    def mark_rejected(self,request,queryset): queryset.update(status='rejected')
 admin.site.register([Comment,Payment])
