@@ -40,7 +40,7 @@ def home(request):
     return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners,'active_city':city})
 def catalog(request):
     qs=Listing.objects.filter(status='published').select_related('city')
-    q=request.GET.get('q',''); city_slug=request.GET.get('city') or request.session.get('active_city_slug',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')
+    q=request.GET.get('q',''); city_slug=request.GET.get('city') if 'city' in request.GET else request.session.get('active_city_slug',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')
     city = City.objects.filter(slug=city_slug,is_active=True).first() if city_slug else None
     if city_slug and not city:
         city_slug = ''
