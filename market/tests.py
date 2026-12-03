@@ -228,3 +228,12 @@ class PlatformSmokeTests(TestCase):
         response = client.post('/logout/')
         self.assertEqual(response.status_code, 302)
         self.assertFalse('_auth_user_id' in client.session)
+
+    def test_header_has_searchable_city_picker(self):
+        response = self.client.get('/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Выберите город')
+        self.assertContains(response, 'regionDialog')
+        self.assertContains(response, 'regionSearch')
+        self.assertContains(response, 'Начните вводить название города')
+        self.assertContains(response, 'Пермь')
