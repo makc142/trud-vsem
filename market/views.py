@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+import re
 from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application
 from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm
 
@@ -52,7 +53,9 @@ def catalog(request):
     city = City.objects.filter(slug=city_slug,is_active=True).first() if city_slug else None
     if city_slug and not city:
         city_slug = ''
-    if q: qs=qs.filter(Q(title__icontains=q)|Q(description__icontains=q)|Q(category__icontains=q)|Q(location_details__icontains=q))
+    if q:
+        term=re.escape(q)
+        qs=qs.filter(Q(title__iregex=term)|Q(description__iregex=term)|Q(category__iregex=term)|Q(location_details__iregex=term))
     qs=_city_listings(qs, city)
     if kind: qs=qs.filter(kind=kind)
     if category: qs=qs.filter(category_ref__slug=category)
@@ -63,8 +66,8 @@ def catalog(request):
     sort=request.GET.get('sort','new')
     if salary_min.isdigit(): qs=qs.filter(Q(salary_to__gte=int(salary_min))|Q(salary_to__isnull=True,salary_from__gte=int(salary_min)))
     if salary_max.isdigit(): qs=qs.filter(Q(salary_from__lte=int(salary_max))|Q(salary_from__isnull=True))
-    if schedule: qs=qs.filter(schedule__icontains=schedule)
-    if district: qs=qs.filter(location_details__icontains=district)
+    if schedule: qs=qs.filter(schedule__iregex=re.escape(schedule))
+    if district: qs=qs.filter(location_details__iregex=re.escape(district))
     ordering={'old':'created_at','salary_high':'-salary_from','salary_low':'salary_from'}.get(sort,'-created_at')
     paginator = Paginator(qs.order_by(ordering,'-created_at'), 20)
     page_number = request.GET.get('page', 1)
