@@ -1,0 +1,12 @@
+{% extends 'market/base.html' %}{% block content %}
+<section class="pagehero"><div class="eyebrow">ЛИЧНЫЕ СООБЩЕНИЯ</div><h1>Переписки</h1><p>Общайтесь с работодателями и кандидатами внутри платформы. Контакты и история откликов остаются привязаны к объявлению.</p></section>
+<section class="section"><div class="message-list">
+{% for item in conversations %}
+<article class="message-thread-card">
+  <div class="message-thread-top"><div><b>{{ item.other_user.get_full_name|default:item.other_user.username }}</b><span class="status-pill">{{ item.application.get_status_display }}</span></div>{% if item.unread_count %}<span class="unread-pill">{{ item.unread_count }} новых</span>{% endif %}</div>
+  <p><a href="{% url 'listing_detail' item.application.listing_id %}">{{ item.application.listing.title }}</a> · {{ item.application.listing.city.name }}</p>
+  {% if item.last_message %}<p class="message-preview">{{ item.last_message.body|truncatechars:180 }}</p>{% elif item.application.message %}<p class="message-preview">{{ item.application.message|truncatechars:180 }}</p>{% else %}<p class="muted">Переписка пока не началась.</p>{% endif %}
+  <a class="textlink" href="{% url 'application_conversation' item.application.pk %}">Открыть переписку →</a>
+</article>
+{% empty %}<div class="empty">Пока нет переписок. Откликнитесь на вакансию или дождитесь первого отклика на ваше объявление.</div>{% endfor %}
+</div></section>{% endblock %}
