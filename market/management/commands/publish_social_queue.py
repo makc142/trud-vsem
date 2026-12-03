@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -73,6 +74,45 @@ def send_publication(publication):
             raise RuntimeError('VK API не вернул идентификатор публикации.')
         return str(post_id)
 
+    if channel.platform == 'ok':
+        group_id = channel.external_id.strip()
+        if not re.fullmatch(r'[0-9]+', group_id):
+            raise ValueError('Для Одноклассников укажите числовой ID группы.')
+        application_key = os.getenv('OK_APPLICATION_KEY', '').strip()
+        application_secret = os.getenv('OK_APPLICATION_SECRET', '').strip()
+        if not application_key or not application_secret:
+            raise ValueError('Для Одноклассников задайте OK_APPLICATION_KEY и OK_APPLICATION_SECRET.')
+        params = {
+            'application_key': application_key,
+            'method': 'mediatopic.post',
+            'format': 'json',
+            'gid': group_id,
+            'type': 'GROUP_THEME',
+            'attachment': json.dumps(
+                {'media': [{'type': 'text', 'text': publication.post_text}]},
+                ensure_ascii=False,
+                separators=(',', ':'),
+            ),
+        }
+        session_secret = hashlib.md5(
+            f'{token}{application_secret}'.encode('utf-8')
+        ).hexdigest()
+        signature_source = ''.join(
+            f'{key}={params[key]}' for key in sorted(params)
+        ) + session_secret
+        params['sig'] = hashlib.md5(signature_source.encode('utf-8')).hexdigest()
+        params['access_token'] = token
+        result = _post_json('https://api.ok.ru/fb.do', params)
+        if isinstance(result, dict):
+            if result.get('error_code'):
+                raise RuntimeError(result.get('error_msg', 'Одноклассники API вернул ошибку.'))
+            topic_id = result.get('id') or result.get('topic_id')
+        else:
+            topic_id = result
+        if not topic_id or str(topic_id) == '0':
+            raise RuntimeError('Одноклассники не создали публикацию. Проверьте права приложения и доступ группы.')
+        return str(topic_id)
+
     if channel.platform == 'max':
         if len(publication.post_text) > 4000:
             raise ValueError('Текст превышает лимит MAX в 4000 символов. Сократите описание объявления.')
@@ -95,7 +135,7 @@ def send_publication(publication):
 
 
 class Command(BaseCommand):
-    help = 'Отправляет готовые публикации в подключённые сообщества VK, Telegram и MAX.'
+    help = 'Отправляет готовые публикации в подключённые сообщества VK, Одноклассники, Telegram и MAX.'
 
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=50)

@@ -356,6 +356,39 @@ class PlatformSmokeTests(TestCase):
         post_json.assert_called_once()
         self.assertIn('sendMessage', post_json.call_args.args[0])
 
+    @patch('market.management.commands.publish_social_queue._post_json')
+    def test_ok_publication_signs_request_and_posts_to_group(self, post_json):
+        channel = SocialChannel.objects.create(
+            city=self.city, platform='ok', name='Пермь OK', external_id='123456789',
+            credential_env_key='TEST_OK_TOKEN', is_active=True,
+        )
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {
+            'TEST_OK_TOKEN': 'test-ok-token',
+            'OK_APPLICATION_KEY': 'public-key',
+            'OK_APPLICATION_SECRET': 'application-secret',
+        }):
+            post_json.return_value = {'id': 'ok-topic-123'}
+            self.assertEqual(send_publication(publication), 'ok-topic-123')
+        post_json.assert_called_once()
+        self.assertEqual(post_json.call_args.args[0], 'https://api.ok.ru/fb.do')
+        params = post_json.call_args.args[1]
+        self.assertEqual(params['method'], 'mediatopic.post')
+        self.assertEqual(params['gid'], '123456789')
+        self.assertEqual(params['type'], 'GROUP_THEME')
+        self.assertIn('Тестовая публикация', params['attachment'])
+        self.assertEqual(len(params['sig']), 32)
+
+    def test_ok_publication_requires_application_credentials(self):
+        channel = SocialChannel.objects.create(
+            city=self.city, platform='ok', name='Пермь OK', external_id='123456789',
+            credential_env_key='TEST_OK_TOKEN', is_active=True,
+        )
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {'TEST_OK_TOKEN': 'test-ok-token'}, clear=True):
+            with self.assertRaisesRegex(ValueError, 'OK_APPLICATION_KEY'):
+                send_publication(publication)
+
     @patch('market.management.commands.publish_social_queue._post_json_body')
     def test_max_publication_uses_official_bot_api_and_records_message(self, post_json):
         channel = SocialChannel.objects.create(
