@@ -10,6 +10,7 @@ class RegisterForm(forms.ModelForm):
         if commit: u.save()
         return u
 class ListingForm(forms.ModelForm):
+    category_ref=forms.CharField(required=True,label='Профессия или специальность',widget=forms.TextInput(attrs={'list':'profession-suggestions','placeholder':'Например: водитель, сварщик, курьер, сантехник'}))
     platforms=forms.MultipleChoiceField(required=False, choices=[('vk','ВКонтакте'),('telegram','Telegram'),('max','MAX'),('ok','Одноклассники'),('zen','Дзен')], widget=forms.CheckboxSelectMultiple, label='Социальные сети для публикации')
     class Meta:
         model=Listing
@@ -18,21 +19,23 @@ class ListingForm(forms.ModelForm):
         widgets={'description':forms.Textarea(attrs={'rows':5,'placeholder':'Опишите задачу: что нужно сделать, объём работ, материалы, особенности и желаемый результат'}),'publish_at':forms.DateTimeInput(attrs={'type':'datetime-local'}),'target_cities':forms.CheckboxSelectMultiple(), 'location_details':forms.TextInput(attrs={'placeholder':'Например: Индустриальный район, без точного адреса'}), 'budget':forms.TextInput(attrs={'placeholder':'Например: 5 000 ₽ или договорная'}), 'contact_phone':forms.TextInput(attrs={'placeholder':'+7 ...'}),}
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
-        self.fields['category_ref'].queryset=Category.objects.filter(is_active=True,children__isnull=True).distinct()
-        self.fields['category_ref'].required=True
         self.fields['target_cities'].queryset=City.objects.filter(is_active=True)
         self.fields['target_cities'].required=False
         self.fields['pricing_plan'].queryset=PricingPlan.objects.filter(is_active=True)
         self.fields['pricing_plan'].required=False
     def clean(self):
         cleaned=super().clean()
-        category=cleaned.get('category_ref'); kind=cleaned.get('kind')
+        profession=(cleaned.get('category_ref') or '').strip()
+        cleaned['profession_text']=profession
+        category=Category.objects.filter(name__iexact=profession,is_active=True,children__isnull=True).first() if profession else None
+        cleaned['category_ref']=category
+        kind=cleaned.get('kind')
         if not cleaned.get('privacy_consent'):
             self.add_error('privacy_consent','Необходимо согласие на обработку персональных данных.')
         if cleaned.get('publish_contacts') and not (cleaned.get('contact_phone') or cleaned.get('contact_text')):
             self.add_error('contact_phone','Укажите телефон или дополнительные контакты, если хотите публиковать их в соцсетях.')
         if category and kind and category.listing_kinds and kind not in category.listing_kinds:
-            self.add_error('category_ref','Выберите подрубрику, соответствующую типу объявления.')
+            self.add_error('category_ref','Эта специальность не подходит для выбранного типа объявления. Уточните формулировку.')
         scope=cleaned.get('distribution_scope'); cities=cleaned.get('target_cities'); plan=cleaned.get('pricing_plan')
         if scope=='selected' and not cities:
             self.add_error('target_cities','Для размещения в выбранных городах укажите хотя бы один город.')
