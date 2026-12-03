@@ -184,7 +184,7 @@ def employer_profile(request,user_id):
 @login_required
 def create_listing(request):
     active_city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
-    form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None})
+    form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None,'kind':request.GET.get('kind',''),'category_ref':request.GET.get('profession','')})
     if request.method=='POST' and form.is_valid():
         obj=form.save(commit=False); obj.author=request.user; obj.status='moderation'; obj.platforms=form.cleaned_data.get('platforms', []);
         obj.category=obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text','Другое')
