@@ -7,9 +7,10 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
+from django.utils import timezone
 import re
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile
-from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage
+from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm
 
 def _city_listings(qs, city):
     if city:
@@ -132,8 +133,9 @@ def listing_detail(request,pk):
     if listing.partner_program_id:
         referral=listing.partner_program.links.filter(city=listing.city,is_active=True).first() or listing.partner_program.links.filter(city__isnull=True,is_active=True).first() or referral
     application_form=ApplicationForm()
-    already_applied=request.user.is_authenticated and listing.applications.filter(applicant=request.user).exists()
-    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'banners':banners,'referral':referral})
+    my_application=listing.applications.filter(applicant=request.user).first() if request.user.is_authenticated else None
+    already_applied=bool(my_application)
+    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'banners':banners,'referral':referral})
 @login_required
 def apply_to_listing(request,pk):
     listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig'])
@@ -149,6 +151,8 @@ def apply_to_listing(request,pk):
             defaults={'message':form.cleaned_data.get('message','')}
         )
         if created:
+            if application.message:
+                ApplicationMessage.objects.create(application=application,sender=request.user,body=application.message)
             messages.success(request,'Отклик отправлен работодателю.')
         else:
             messages.info(request,'Вы уже откликались на эту вакансию.')
@@ -227,6 +231,65 @@ def profession_suggestions(request):
         if len(results)>=12:
             break
     return JsonResponse({'results':results})
+
+
+@login_required
+def my_messages(request):
+    applications=Application.objects.filter(
+        Q(listing__author=request.user) | Q(applicant=request.user)
+    ).select_related('listing','listing__city','listing__author','applicant')
+    conversations=[]
+    for application in applications:
+        latest=application.messages.select_related('sender').order_by('-created_at').first()
+        unread=application.messages.filter(read_at__isnull=True).exclude(sender=request.user).count()
+        other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
+        conversations.append({
+            'application':application,
+            'last_message':latest,
+            'unread_count':unread,
+            'other_user':other_user,
+        })
+    conversations.sort(
+        key=lambda item: item['last_message'].created_at if item['last_message'] else item['application'].updated_at,
+        reverse=True,
+    )
+    return render(request,'market/messages.html',{'conversations':conversations})
+
+
+@login_required
+def application_conversation(request, application_id):
+    application=get_object_or_404(
+        Application.objects.select_related('listing','listing__author','applicant').filter(
+            Q(listing__author=request.user) | Q(applicant=request.user)
+        ),
+        pk=application_id,
+    )
+    if request.method=='POST':
+        form=ApplicationMessageForm(request.POST)
+        if form.is_valid():
+            ApplicationMessage.objects.create(
+                application=application,
+                sender=request.user,
+                body=form.cleaned_data['body'].strip(),
+            )
+            return redirect('application_conversation',application_id=application.pk)
+        messages.error(request,'Введите сообщение длиной не более 3000 символов.')
+    else:
+        form=ApplicationMessageForm()
+    application.messages.filter(read_at__isnull=True).exclude(sender=request.user).update(read_at=timezone.now())
+    if request.user.pk==application.listing.author_id and application.status=='new':
+        application.status='viewed'
+        application.save(update_fields=['status','updated_at'])
+    thread_messages=application.messages.select_related('sender').all()
+    initial_message=application.message if not thread_messages.exists() else ''
+    other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
+    return render(request,'market/conversation.html',{
+        'application':application,
+        'thread_messages':thread_messages,
+        'initial_message':initial_message,
+        'other_user':other_user,
+        'form':form,
+    })
 
 
 def candidate_directory(request):
