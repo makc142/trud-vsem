@@ -312,7 +312,7 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(application.status,'new')
 
     def test_candidate_profile_is_private_by_default_and_can_be_published(self):
-        candidate=User.objects.create_user(username='candidate',password='StrongPass123!')
+        candidate=User.objects.create_user(username='candidate',password='StrongPass123!',email='candidate@example.test')
         profile=CandidateProfile.objects.create(user=candidate,profession='Водитель',city=self.city,about='Опытный водитель')
         response=self.client.get(reverse('candidate_profile',args=[candidate.pk]))
         self.assertEqual(response.status_code,404)
