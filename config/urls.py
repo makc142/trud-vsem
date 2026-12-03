@@ -5,6 +5,7 @@ urlpatterns = [
  path('admin/', admin.site.urls), path('health/', views.health, name='health'), path('', views.home, name='home'),
  path('catalog/', views.catalog, name='catalog'), path('region/select/', views.select_region, name='select_region'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
  path('listing/<int:pk>/', views.listing_detail, name='listing_detail'), path('create/', views.create_listing, name='create_listing'),
+ path('employer/<int:user_id>/', views.employer_profile, name='employer_profile'),
  path('dashboard/', views.dashboard, name='dashboard'), path('register/', views.register, name='register'),
  path('login/', views.login_view, name='login'), path('logout/', views.logout_view, name='logout'),
  path('legal/terms/', views.terms, name='terms'), path('legal/privacy/', views.privacy, name='privacy'),
