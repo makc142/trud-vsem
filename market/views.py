@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q
 from django.http import JsonResponse
+from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick
 from .forms import RegisterForm,ListingForm,CommentForm
 
@@ -47,7 +48,15 @@ def catalog(request):
     qs=_city_listings(qs, city)
     if kind: qs=qs.filter(kind=kind)
     if category: qs=qs.filter(category_ref__slug=category)
-    return render(request,'market/catalog.html',{'listings':qs.order_by('-created_at'),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
+    paginator = Paginator(qs.order_by('-created_at'), 20)
+    page_number = request.GET.get('page', 1)
+    try:
+        page_obj = paginator.page(page_number)
+    except (PageNotAnInteger, EmptyPage):
+        page_obj = paginator.page(1)
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
+    return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
     listings=_city_listings(Listing.objects.filter(status='published').select_related('city'),city).order_by('-created_at')
