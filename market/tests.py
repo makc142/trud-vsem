@@ -145,6 +145,32 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(queue_social_publications(self.listing), 0)
         self.assertEqual(Publication.objects.filter(listing=self.listing, channel=channel).count(), 1)
 
+    def test_region_selection_persists_and_filters_catalog(self):
+        perm = self.city
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan')
+        other = Listing.objects.create(author=self.user, kind='job', title='Работа в Казани', description='Вакансия в Казани', city=kazan, status='published', distribution_scope='one')
+        response = self.client.post(reverse('select_region'), {'city': perm.slug, 'next': '/catalog/'})
+        self.assertRedirects(response, '/catalog/')
+        self.assertEqual(self.client.session.get('active_city_slug'), 'perm')
+        response = self.client.get('/catalog/')
+        self.assertContains(response, 'Устранить протечку')
+        self.assertNotContains(response, 'Работа в Казани')
+        response = self.client.post(reverse('select_region'), {'city': kazan.slug, 'next': '/catalog/'})
+        self.assertRedirects(response, '/catalog/')
+        response = self.client.get('/catalog/')
+        self.assertContains(response, 'Работа в Казани')
+        self.assertNotContains(response, 'Устранить протечку')
+
+    def test_all_city_and_selected_city_distribution_is_visible_in_selected_region(self):
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan')
+        global_listing = Listing.objects.create(author=self.user, kind='gig', title='Вся Россия', description='Везде', city=self.city, status='published', distribution_scope='all')
+        selected_listing = Listing.objects.create(author=self.user, kind='gig', title='Пермь и Казань', description='Два города', city=self.city, status='published', distribution_scope='selected')
+        selected_listing.target_cities.add(kazan)
+        self.client.post(reverse('select_region'), {'city': kazan.slug, 'next': '/catalog/'})
+        response = self.client.get('/catalog/')
+        self.assertContains(response, 'Вся Россия')
+        self.assertContains(response, 'Пермь и Казань')
+
     def test_logout_requires_post(self):
         client = Client()
         client.force_login(self.user)
