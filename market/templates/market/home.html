@@ -1,42 +1,29 @@
-{% extends 'market/base.html' %}
-{% block title %}Труд всем — работа, подработка и услуги рядом{% endblock %}
-{% block meta_description %}Одно объявление — на сайте и в подключённых городских сообществах после модерации.{% endblock %}
-{% block content %}
-<section class="home-hero">
- <div class="home-hero-inner">
-  <div class="home-hero-copy">
-   <div class="home-kicker"><span class="live-dot"></span> РАБОТА И УСЛУГИ В ВАШЕМ ГОРОДЕ</div>
-   <h1>Одно объявление.<br><em>Больше возможностей.</em></h1>
-   <p class="home-lead">Найдите работу, подработку или клиентов. Разместите предложение на «Труд всем» — после проверки оно появится на сайте и в подключённых сообществах.</p>
-   <div class="home-hero-actions"><a class="home-button-primary" href="{% url 'create_listing' %}">＋ Опубликовать объявление <span>→</span></a><a class="home-button-ghost" href="{% url 'catalog' %}">Найти работу или услугу</a></div>
-   <div class="home-location-note">⌖ {% if active_city %}Показываем предложения для {{ active_city.name }}{% else %}Определяем ваш город автоматически{% endif %} <button type="button" id="openRegionPicker">Изменить</button></div>
+{% extends 'market/base.html' %}{% block content %}
+<section class="hero posting-hero">
+  <div class="heroeyebrow">ТРУД ВСЕМ · ОБЪЯВЛЕНИЯ В ВАШЕМ ГОРОДЕ</div>
+  <div class="posting-hero-grid">
+    <div>
+      <h1>Разместите объявление.<br><span>Найдите людей рядом.</span></h1>
+      <p>Работодатель ищет сотрудника, заказчик — мастера, специалист — клиентов. Опубликуйте предложение за несколько минут.</p>
+      <div class="hero-actions">
+        <a class="button hero-primary" href="{% url 'create_listing' %}">＋ Разместить объявление</a>
+        <a class="hero-secondary" href="{% url 'catalog' %}">Перейти к объявлениям →</a>
+      </div>
+      <div class="heronote">Бесплатное размещение · Проверка объявлений · Городская аудитория</div>
+    </div>
+    <div class="posting-choice">
+      <div class="posting-choice-title">Что хотите разместить?</div><div class="brand-illustration" aria-hidden="true"><svg viewBox="0 0 360 160" role="img"><circle cx="278" cy="69" r="52" fill="#f3b84b" opacity=".22"/><circle cx="80" cy="55" r="38" fill="#65b88a" opacity=".18"/><path d="M25 132h310" stroke="#d7e7dc" stroke-width="3" stroke-linecap="round"/><rect x="34" y="72" width="70" height="60" rx="9" fill="#dff1e5"/><path d="M47 87h14v14H47zm27 0h14v14H74zm-27 26h14v19H47zm27 0h14v19H74z" fill="#4a9b70"/><rect x="125" y="45" width="98" height="87" rx="12" fill="#eaf0ff"/><path d="M145 45V31h58v14" fill="none" stroke="#6388d5" stroke-width="7" stroke-linecap="round"/><rect x="148" y="65" width="52" height="8" rx="4" fill="#8ca8e6"/><rect x="148" y="83" width="38" height="7" rx="3.5" fill="#b3c4ec"/><rect x="148" y="99" width="48" height="7" rx="3.5" fill="#b3c4ec"/><circle cx="278" cy="96" r="30" fill="#fce8d1"/><path d="M261 94c0-11 8-20 18-20s18 9 18 20v17h-36z" fill="#bd7749"/><circle cx="279" cy="88" r="12" fill="#f3c8a5"/><path d="M248 130c4-19 16-28 31-28s27 9 31 28" fill="#4c9c75"/><path d="M244 50l10 10 18-22" fill="none" stroke="#4c9c75" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <a href="{% url 'create_listing' %}?kind=job"><span class="choice-icon">↗</span><span><b>Вакансию</b><small>Найти сотрудника</small></span><i>→</i></a>
+      <a href="{% url 'create_listing' %}?kind=gig"><span class="choice-icon orange">⚒</span><span><b>Подработку или задание</b><small>Найти исполнителя</small></span><i>→</i></a>
+      <a href="{% url 'create_listing' %}?kind=service"><span class="choice-icon violet">✦</span><span><b>Свои услуги</b><small>Найти клиентов</small></span><i>→</i></a>
+      <a href="{% url 'create_listing' %}?kind=partner"><span class="choice-icon blue">◎</span><span><b>Партнёрское предложение</b><small>Привлечь новых участников</small></span><i>→</i></a>
+    </div>
   </div>
-  <div class="home-hero-art">
-   <div class="art-main-card"><div class="art-card-top"><span class="art-card-mark">Т</span> ТРУД ВСЕМ <span class="art-live">● В сети</span></div><div class="art-card-title">Ваше объявление</div><div class="art-card-line wide"></div><div class="art-card-line"></div><div class="art-card-bottom">✓ На проверке <b>→</b></div></div>
-   <div class="art-social art-site"><span class="art-social-icon">Т</span><span><b>Сайт</b><small>Публикация</small></span><i>✓</i></div>
-   <div class="art-social art-vk"><span class="art-social-icon">вк</span><span><b>Сообщества VK</b><small>Подключённые группы</small></span><i>↗</i></div>
-   <div class="art-social art-tg"><span class="art-social-icon">➤</span><span><b>Telegram</b><small>Подключённые каналы</small></span><i>↗</i></div>
-   <span class="art-spark art-spark-one">✦</span><span class="art-spark art-spark-two">✳</span>
-  </div>
- </div>
- <div class="home-hero-bottom"><span>Быстрое размещение</span><span>Городская аудитория</span><span>Отклики в личном кабинете</span></div>
 </section>
-<section class="home-post-strip"><div><span class="home-section-tag">НАЧНИТЕ С ПРОСТОГО</span><h2>Что вы хотите разместить?</h2><p>Выберите цель — мы подскажем, как оформить объявление.</p></div><div class="home-post-types">
- <a href="{% url 'create_listing' %}?kind=job" class="home-type-card type-job"><span class="home-type-icon">↗</span><span><b>Вакансию</b><small>Найти сотрудника</small></span><i>→</i></a>
- <a href="{% url 'create_listing' %}?kind=gig" class="home-type-card type-gig"><span class="home-type-icon">⚡</span><span><b>Подработку</b><small>Найти исполнителя</small></span><i>→</i></a>
- <a href="{% url 'create_listing' %}?kind=service" class="home-type-card type-service"><span class="home-type-icon">✳</span><span><b>Свои услуги</b><small>Найти клиентов</small></span><i>→</i></a>
-</div></section>
-<section class="home-search-section"><div><span class="home-section-tag">УЖЕ ЗНАЕТЕ, ЧТО ИЩЕТЕ?</span><h2>Найдите нужное рядом</h2></div><form class="home-search-form" action="{% url 'catalog' %}" method="get"><span>⌕</span><input name="q" placeholder="Профессия, услуга или задание — например, водитель"><input type="hidden" name="city" value="{{ active_city.slug }}"><button type="submit">Найти →</button></form></section>
-<section class="home-categories"><div class="home-section-heading"><div><span class="home-section-tag">ВЫБИРАЙТЕ СВОЁ НАПРАВЛЕНИЕ</span><h2>Возможности для работы и жизни</h2><p>От постоянной работы до разового задания и частного мастера.</p></div><a href="{% url 'catalog' %}" class="home-more-link">Весь каталог →</a></div><div class="home-category-grid">
-{% for parent in categories %}<a class="home-category-card" href="{% url 'category' parent.slug %}"><span class="home-category-icon icon-{{ forloop.counter }}">✳</span><strong>{{ parent.name }}</strong><small>{{ parent.children.count }} направлений</small><span class="home-category-arrow">↗</span></a>{% endfor %}
-</div></section>
-<section class="home-distribution"><div class="distribution-visual"><div class="distribution-paper"><span>Т</span><b>Одно объявление</b><small>Создайте один раз — дальше работает система</small></div><div class="distribution-destinations"><span>Сайт</span><span>VK</span><span>Telegram</span></div></div><div class="distribution-copy"><span class="home-section-tag">НЕ НУЖНО РАЗМЕЩАТЬ ВРУЧНУЮ ВЕЗДЕ</span><h2>Один раз создали — дальше объявление работает на вас</h2><p>После модерации система отправляет публикацию в подключённые группы и каналы. Объявление и отклики доступны в личном кабинете.</p><a href="{% url 'create_listing' %}" class="home-text-cta">Создать объявление →</a></div></section>
-<section class="home-how"><div class="home-section-heading centered"><div><span class="home-section-tag">ПОНЯТНО С ПЕРВОГО ШАГА</span><h2>Как работает «Труд всем»</h2><p>Вам не нужно разбираться в площадках и публикациях.</p></div></div><div class="home-how-grid">
-<div class="home-how-step"><span class="step-number">01</span><div class="step-icon">✎</div><h3>Создайте объявление</h3><p>Укажите город, профессию или услугу. Можно написать название своими словами.</p></div>
-<div class="home-how-step"><span class="step-number">02</span><div class="step-icon">✓</div><h3>Пройдите проверку</h3><p>Мы проверим публикацию, чтобы поддерживать качество объявлений.</p></div>
-<div class="home-how-step"><span class="step-number">03</span><div class="step-icon">↗</div><h3>Получайте отклики</h3><p>Объявление появится на сайте и в подключённых сообществах. Общайтесь в кабинете.</p></div>
-</div></section>
-<section class="home-latest"><div class="home-section-heading"><div><span class="home-section-tag">АКТУАЛЬНЫЕ ПРЕДЛОЖЕНИЯ</span><h2>Новые объявления{% if active_city %} в {{ active_city.name }}{% endif %}</h2><p>Посмотрите, что уже ищут и предлагают пользователи.</p></div><a href="{% url 'catalog' %}" class="home-more-link">Все объявления →</a></div>
-<div class="listinggrid">{% for item in listings %}<a class="listingcard" href="{% url 'listing_detail' item.pk %}"><div class="listingmeta"><span>{{ item.get_kind_display }}</span><span>{{ item.city.name }}</span></div><h3>{{ item.title }}</h3><p>{{ item.description|truncatechars:105 }}</p><div class="listingbottom"><b>{% if item.salary_from %}от {{ item.salary_from }} ₽{% else %}{{ item.price_text }}{% endif %}</b><span>{{ item.created_at|date:'d.m.Y' }}</span></div></a>{% empty %}<div class="empty">Пока нет опубликованных объявлений. Разместите первое — и начните получать отклики.</div>{% endfor %}</div>
-<div class="home-bottom-cta"><div><b>Есть работа, задание или услуга?</b><span>Расскажите о ней тем, кто ищет прямо сейчас.</span></div><a href="{% url 'create_listing' %}" class="home-button-primary">Разместить объявление →</a></div></section>
+{% for ad in banners %}{% if ad.image %}<a class="ad-banner" href="{{ ad.target_url }}" target="_blank" rel="sponsored noopener"><img src="{{ ad.image }}" alt="{{ ad.title }}"></a>{% elif ad.html_code %}<div class="ad-banner">{{ ad.html_code|safe }}</div>{% endif %}{% endfor %}
+<section class="quick-search"><div><b>Ищете конкретную работу или услугу?</b><span>Введите профессию, специальность или название задания</span></div><form action="{% url 'catalog' %}"><input name="q" placeholder="Например: водитель, электрик, уборка"><input type="hidden" name="city" value="{{ active_city.slug }}"><button class="button">Найти объявления</button></form></section>
+<section class="section"><div class="sectionhead"><div><div class="eyebrow">КАК ЭТО РАБОТАЕТ</div><h2>От объявления до результата</h2></div></div><div class="how-grid"><div><b>01</b><h3>Опубликуйте</h3><p>Укажите город, профессию или услугу и опишите, кого ищете или что предлагаете.</p></div><div><b>02</b><h3>Получайте отклики</h3><p>Заинтересованные люди увидят объявление и смогут связаться с вами или откликнуться.</p></div><div><b>03</b><h3>Выберите подходящих</h3><p>Общайтесь, договаривайтесь и обновляйте статус объявления в личном кабинете.</p></div></div></section>
+<section class="section"><div class="sectionhead"><div><div class="eyebrow">ПОПУЛЯРНЫЕ НАПРАВЛЕНИЯ</div><h2>Разместить объявление по теме</h2></div><a href="{% url 'create_listing' %}" class="textlink">Создать объявление →</a></div><div class="categorygrid compact-categories">{% for parent in categories %}<details class="category-accordion"><summary><strong>{{ parent.name }}</strong><span>{{ parent.children.count }} направлений</span></summary><div class="category-groups">{% for group in parent.children.all %}<details class="category-subgroup"><summary>{{ group.name }} <span>{{ group.children.count }}</span></summary><div class="category-links">{% for leaf in group.children.all %}<a href="{% url 'create_listing' %}?profession={{ leaf.name|urlencode }}">{{ leaf.name }}</a>{% endfor %}</div></details>{% endfor %}</div></details>{% endfor %}</div></section>
+<section class="section tint"><div class="sectionhead"><div><div class="eyebrow">ГОРОДА</div><h2>Выберите свой город</h2></div><a href="{% url 'catalog' %}" class="textlink">Все объявления →</a></div><div class="citygrid">{% for c in cities %}<a href="{% url 'city' c.slug %}" class="citypill">{{ c.name }} <span>→</span></a>{% empty %}<p>Каталог городов будет доступен после заполнения базы.</p>{% endfor %}</div></section>
+<section class="section"><div class="sectionhead"><div><div class="eyebrow">СВЕЖИЕ ОБЪЯВЛЕНИЯ</div><h2>Что уже размещают</h2></div><a href="{% url 'catalog' %}" class="textlink">Все объявления →</a></div><div class="listinggrid">{% for item in listings %}<a class="listingcard" href="{% url 'listing_detail' item.pk %}"><div class="listingmeta"><span>{{ item.get_kind_display }}</span><span>{{ item.city.name }}</span></div><h3>{{ item.title }}</h3><p>{{ item.description|truncatechars:105 }}</p><div class="listingbottom"><b>{% if item.salary_from %}от {{ item.salary_from }} ₽{% else %}{{ item.price_text }}{% endif %}</b><span>{{ item.created_at|date:'d.m.Y' }}</span></div></a>{% empty %}<div class="empty">Пока нет опубликованных объявлений. Разместите первое — пусть люди найдут вас.</div>{% endfor %}</div><div class="center-cta"><a class="button" href="{% url 'create_listing' %}">Разместить своё объявление →</a></div></section>
 {% endblock %}
