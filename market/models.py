@@ -178,3 +178,19 @@ class ReferralClick(models.Model):
     source=models.CharField(max_length=100,blank=True)
     city=models.ForeignKey(City,on_delete=models.SET_NULL,null=True,blank=True)
     created_at=models.DateTimeField(auto_now_add=True)
+
+
+class CandidateProfile(models.Model):
+    user=models.OneToOneField(User,on_delete=models.CASCADE,related_name='candidate_profile')
+    profession=models.CharField(max_length=140,blank=True,verbose_name='Желаемая профессия')
+    city=models.ForeignKey(City,on_delete=models.SET_NULL,null=True,blank=True,related_name='candidate_profiles',verbose_name='Город')
+    experience=models.CharField(max_length=160,blank=True,verbose_name='Опыт работы')
+    about=models.TextField(max_length=3000,blank=True,verbose_name='О себе')
+    salary_min=models.PositiveIntegerField(null=True,blank=True,verbose_name='Желаемая зарплата от, ₽')
+    salary_max=models.PositiveIntegerField(null=True,blank=True,verbose_name='Желаемая зарплата до, ₽')
+    public=models.BooleanField(default=False,verbose_name='Показывать профиль работодателям')
+    updated_at=models.DateTimeField(auto_now=True)
+    class Meta:
+        verbose_name='Профиль соискателя'
+        verbose_name_plural='Профили соискателей'
+    def __str__(self): return f'Профиль соискателя: {self.user}'
