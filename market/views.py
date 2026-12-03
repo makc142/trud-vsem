@@ -7,8 +7,8 @@ from django.db.models import Q
 from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick
-from .forms import RegisterForm,ListingForm,CommentForm
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application
+from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm
 
 def _city_listings(qs, city):
     if city:
@@ -52,11 +52,21 @@ def catalog(request):
     city = City.objects.filter(slug=city_slug,is_active=True).first() if city_slug else None
     if city_slug and not city:
         city_slug = ''
-    if q: qs=qs.filter(Q(title__icontains=q)|Q(description__icontains=q)|Q(category__icontains=q))
+    if q: qs=qs.filter(Q(title__icontains=q)|Q(description__icontains=q)|Q(category__icontains=q)|Q(location_details__icontains=q))
     qs=_city_listings(qs, city)
     if kind: qs=qs.filter(kind=kind)
     if category: qs=qs.filter(category_ref__slug=category)
-    paginator = Paginator(qs.order_by('-created_at'), 20)
+    salary_min=request.GET.get('salary_min','').strip()
+    salary_max=request.GET.get('salary_max','').strip()
+    schedule=request.GET.get('schedule','').strip()
+    district=request.GET.get('district','').strip()
+    sort=request.GET.get('sort','new')
+    if salary_min.isdigit(): qs=qs.filter(Q(salary_to__gte=int(salary_min))|Q(salary_to__isnull=True,salary_from__gte=int(salary_min)))
+    if salary_max.isdigit(): qs=qs.filter(Q(salary_from__lte=int(salary_max))|Q(salary_from__isnull=True))
+    if schedule: qs=qs.filter(schedule__icontains=schedule)
+    if district: qs=qs.filter(location_details__icontains=district)
+    ordering={'old':'created_at','salary_high':'-salary_from','salary_low':'salary_from'}.get(sort,'-created_at')
+    paginator = Paginator(qs.order_by(ordering,'-created_at'), 20)
     page_number = request.GET.get('page', 1)
     try:
         page_obj = paginator.page(page_number)
@@ -64,7 +74,7 @@ def catalog(request):
         page_obj = paginator.page(1)
     query_params = request.GET.copy()
     query_params.pop('page', None)
-    return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
+    return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'salary_min':salary_min,'salary_max':salary_max,'schedule':schedule,'district':district,'sort':sort,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
     request.session['active_city_slug'] = city.slug
@@ -99,7 +109,31 @@ def listing_detail(request,pk):
     referral=listing.referral_link
     if listing.partner_program_id:
         referral=listing.partner_program.links.filter(city=listing.city,is_active=True).first() or listing.partner_program.links.filter(city__isnull=True,is_active=True).first() or referral
-    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'banners':banners,'referral':referral})
+    application_form=ApplicationForm()
+    already_applied=request.user.is_authenticated and listing.applications.filter(applicant=request.user).exists()
+    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'banners':banners,'referral':referral})
+@login_required
+def apply_to_listing(request,pk):
+    listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig'])
+    if request.method!='POST':
+        return redirect('listing_detail',pk=pk)
+    if listing.author_id==request.user.id:
+        messages.error(request,'Нельзя откликнуться на собственное объявление.')
+        return redirect('listing_detail',pk=pk)
+    form=ApplicationForm(request.POST)
+    if form.is_valid():
+        application,created=Application.objects.get_or_create(
+            listing=listing,applicant=request.user,
+            defaults={'message':form.cleaned_data.get('message','')}
+        )
+        if created:
+            messages.success(request,'Отклик отправлен работодателю.')
+        else:
+            messages.info(request,'Вы уже откликались на эту вакансию.')
+    else:
+        messages.error(request,'Проверьте текст отклика и попробуйте ещё раз.')
+    return redirect('listing_detail',pk=pk)
+
 def employer_profile(request,user_id):
     employer=get_object_or_404(User,pk=user_id,is_active=True)
     listings=Listing.objects.filter(author=employer,status='published',anonymous=False).select_related('city','category_ref').order_by('-created_at')
@@ -130,7 +164,10 @@ def create_listing(request):
     return render(request,'market/form.html',{'form':form})
 @login_required
 def dashboard(request):
-    return render(request,'market/dashboard.html',{'listings':Listing.objects.filter(author=request.user).order_by('-created_at')})
+    listings=Listing.objects.filter(author=request.user).order_by('-created_at')
+    received=Application.objects.filter(listing__author=request.user).select_related('listing','applicant')
+    sent=Application.objects.filter(applicant=request.user).select_related('listing','listing__city','listing__author')
+    return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent})
 def register(request):
     form=RegisterForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
