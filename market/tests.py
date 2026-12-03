@@ -332,3 +332,24 @@ class PlatformSmokeTests(TestCase):
         profile=CandidateProfile.objects.get(user=candidate)
         self.assertTrue(profile.public)
         self.assertEqual(profile.profession,'Сварщик')
+
+    def test_candidate_directory_shows_only_public_profiles_in_selected_city(self):
+        other=City.objects.create(name='Кунгур',region='Пермский край',slug='kungur')
+        visible=User.objects.create_user(username='visible',password='StrongPass123!')
+        hidden=User.objects.create_user(username='hidden',password='StrongPass123!')
+        elsewhere=User.objects.create_user(username='elsewhere',password='StrongPass123!')
+        CandidateProfile.objects.create(user=visible,profession='Электрик',city=self.city,public=True)
+        CandidateProfile.objects.create(user=hidden,profession='Сварщик',city=self.city,public=False)
+        CandidateProfile.objects.create(user=elsewhere,profession='Электрик',city=other,public=True)
+        response=self.client.get(reverse('candidate_directory'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'visible')
+        self.assertNotContains(response,'hidden')
+        self.assertNotContains(response,'elsewhere')
+
+    def test_candidate_directory_searches_profession(self):
+        candidate=User.objects.create_user(username='candidate',password='StrongPass123!')
+        CandidateProfile.objects.create(user=candidate,profession='Электрик',city=self.city,public=True)
+        response=self.client.get(reverse('candidate_directory')+'?q=электрик')
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'candidate')
