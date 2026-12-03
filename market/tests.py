@@ -58,7 +58,7 @@ class CategoryHierarchySeoTests(TestCase):
         leaf = Category.objects.create(name='Водитель погрузчика', slug='work-seo-logistics-forklift', parent=group)
         response = self.client.get(reverse('catalog'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Все ·')
+        self.assertContains(response, 'tv-all-control')
         self.assertContains(response, 'category-accordion')
         self.assertContains(response, 'Водитель погрузчика')
         self.assertContains(response, reverse('category_path', kwargs={'category_path': leaf.url_path}))
