@@ -78,7 +78,8 @@ Compose сохраняет PostgreSQL и пользовательские мед
 ### Переменные окружения
 
 - `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`.
-- `DATABASE_URL`, `DATABASE_SSLMODE`, `DB_CONN_MAX_AGE`.
+- `DATABASE_URL`, `DATABASE_SSLMODE`, `DB_CONN_MAX_AGE`, `IP_GEOLOCATION_URL`.
+- `ANALYTICS_ENABLED`, `ANALYTICS_RETENTION_DAYS`.
 - `SITE_URL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`.
 - Интеграции `YOOKASSA_*`, `VK_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN` — только после подключения соответствующих сервисов.
 
@@ -87,7 +88,7 @@ Compose сохраняет PostgreSQL и пользовательские мед
 
 ### Внутренняя аналитика
 
-Первая сторона аналитики включается через `ANALYTICS_ENABLED=True` только после размещения базы в российской инфраструктуре. Она считает просмотры публичных страниц, страницы-источники, безопасные UTM-метки, выбранный город и факт использования поиска. Сырые поисковые фразы, IP-адреса, user-agent, cookie и идентификаторы пользователей не сохраняются; уникальных посетителей система не определяет. В админской сводке доступны просмотры, поиски, источники и популярные страницы. Срок хранения по умолчанию — 180 дней; очистка: `docker compose exec -T web python manage.py cleanup_analytics`.
+Первая сторона аналитики включается через `ANALYTICS_ENABLED=True` только после размещения базы в российской инфраструктуре. Она считает просмотры публичных страниц, страницы-источники, безопасные UTM-метки, выбранный город и факт использования поиска. Сырые поисковые фразы, IP-адреса, user-agent, cookie и идентификаторы пользователей не сохраняются; уникальных посетителей система не определяет. В админской сводке доступны просмотры, поиски, источники и популярные страницы. Срок хранения по умолчанию — 180 дней; очистка: `docker compose exec -T web python manage.py cleanup_analytics`. Для ежедневной очистки добавьте cron: `45 3 * * * cd /opt/trud-vsem && docker compose exec -T web python manage.py cleanup_analytics`.
 
 ### Автоматическое определение города и IP
 

@@ -8,3 +8,7 @@ __pycache__
 .env.*
 staticfiles
 .DS_Store
+media
+backups
+*.dump
+*.tar.gz

@@ -41,7 +41,7 @@ def detect_region(request):
         # Never send visitor IP addresses to a third-party geolocation service by default.
         return
     try:
-        response = requests.get(endpoint.format(ip=ip), timeout=(0.6, 1.4), headers={"User-Agent": "TrudVsem/1.0"})
+        response = requests.get(endpoint.replace('{ip}', ip), timeout=(0.6, 1.4), headers={"User-Agent": "TrudVsem/1.0"})
         if response.status_code != 200:
             return
         data = response.json()

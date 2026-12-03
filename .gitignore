@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 db.sqlite3
 staticfiles/
+media/
+backups/
+*.dump
+*.tar.gz
