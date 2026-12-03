@@ -35,7 +35,7 @@ def home(request):
     listings=_city_listings(Listing.objects.filter(status='published').select_related('city','author'), city).order_by('-created_at')[:8]
     cities=City.objects.filter(is_active=True).order_by('name')[:18]
     partners=PartnerProgram.objects.filter(is_active=True)
-    categories=Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children')
+    categories=Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children__children')
     banners=BannerAd.objects.filter(is_active=True,placement='home_top')
     return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners,'active_city':city})
 def catalog(request):
