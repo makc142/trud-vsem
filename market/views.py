@@ -2,6 +2,7 @@ from django.shortcuts import render,redirect,get_object_or_404
 from django.contrib.auth import login,authenticate,logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.contrib.auth.models import User
 from django.db.models import Q
 from django.http import JsonResponse
 from django.urls import reverse
@@ -99,6 +100,21 @@ def listing_detail(request,pk):
     if listing.partner_program_id:
         referral=listing.partner_program.links.filter(city=listing.city,is_active=True).first() or listing.partner_program.links.filter(city__isnull=True,is_active=True).first() or referral
     return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'banners':banners,'referral':referral})
+def employer_profile(request,user_id):
+    employer=get_object_or_404(User,pk=user_id,is_active=True)
+    listings=Listing.objects.filter(author=employer,status='published',anonymous=False).select_related('city','category_ref').order_by('-created_at')
+    paginator=Paginator(listings,20)
+    try:
+        page_obj=paginator.page(request.GET.get('page',1))
+    except (PageNotAnInteger,EmptyPage):
+        page_obj=paginator.page(1)
+    return render(request,'market/employer.html',{
+        'employer':employer,
+        'listings':page_obj.object_list,
+        'page_obj':page_obj,
+        'listing_count':listings.count(),
+        'city_count':listings.values('city_id').distinct().count(),
+    })
 @login_required
 def create_listing(request):
     form=ListingForm(request.POST or None)
