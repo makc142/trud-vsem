@@ -23,7 +23,7 @@ class CitySitemap(Sitemap):
     priority=0.7
 
     def items(self):
-        return City.objects.filter(is_active=True)
+        return City.objects.filter(is_active=True).order_by('slug')
 
     def location(self,item):
         return reverse('city',kwargs={'slug':item.slug})
@@ -34,7 +34,7 @@ class CategorySitemap(Sitemap):
     priority=0.6
 
     def items(self):
-        return Category.objects.filter(is_active=True)
+        return Category.objects.filter(is_active=True).order_by('slug')
 
     def location(self,item):
         return reverse('category',kwargs={'slug':item.slug})
@@ -45,7 +45,7 @@ class ListingSitemap(Sitemap):
     priority=0.7
 
     def items(self):
-        return Listing.objects.filter(status='published').select_related('city')
+        return Listing.objects.filter(status='published').select_related('city').order_by('-updated_at','pk')
 
     def lastmod(self,item):
         return item.updated_at
@@ -59,7 +59,7 @@ class CandidateSitemap(Sitemap):
     priority=0.5
 
     def items(self):
-        return CandidateProfile.objects.filter(public=True,user__is_active=True).select_related('user')
+        return CandidateProfile.objects.filter(public=True,user__is_active=True).select_related('user').order_by('-updated_at','pk')
 
     def location(self,item):
         return reverse('candidate_profile',kwargs={'user_id':item.user_id})
@@ -74,7 +74,7 @@ class EmployerSitemap(Sitemap):
 
     def items(self):
         user_ids=Listing.objects.filter(status='published').values_list('author_id',flat=True).distinct()
-        return User.objects.filter(is_active=True,id__in=user_ids)
+        return User.objects.filter(is_active=True,id__in=user_ids).order_by('pk')
 
     def location(self,item):
         return reverse('employer_profile',kwargs={'user_id':item.pk})
