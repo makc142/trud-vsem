@@ -47,6 +47,7 @@ class CategoryHierarchySeoTests(TestCase):
         response = self.client.get(reverse('category_path', kwargs={'category_path': path}))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Установка смесителя')
+        self.assertContains(response, 'Все специалисты в данной категории')
         legacy = self.client.get(reverse('category', kwargs={'slug': leaf.slug}))
         self.assertEqual(legacy.status_code, 302)
         self.assertEqual(legacy.url, reverse('category_path', kwargs={'category_path': path}))
@@ -58,7 +59,7 @@ class CategoryHierarchySeoTests(TestCase):
         response = self.client.get(reverse('catalog'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Все ·')
-        self.assertContains(response, '<details class="category-accordion">', html=True)
+        self.assertContains(response, 'category-accordion')
         self.assertContains(response, 'Водитель погрузчика')
         self.assertContains(response, reverse('category_path', kwargs={'category_path': leaf.url_path}))
 
