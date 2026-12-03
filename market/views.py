@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.contrib.auth.models import User
 from django.db.models import Q, Avg
 from django.db import connection
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
@@ -559,3 +559,20 @@ def health(request):
         })
     except Exception:
         return JsonResponse({'status': 'error', 'database': 'unavailable'}, status=503)
+
+
+def robots_txt(request):
+    site_url=os.getenv('SITE_URL',request.build_absolute_uri('/').rstrip('/')).rstrip('/')
+    body='\\n'.join([
+        'User-agent: *',
+        'Disallow: /admin/',
+        'Disallow: /dashboard/',
+        'Disallow: /messages/',
+        'Disallow: /favorites/',
+        'Disallow: /payment/',
+        'Disallow: /payments/',
+        'Allow: /',
+        f'Sitemap: {site_url}/sitemap.xml',
+        '',
+    ])
+    return HttpResponse(body,content_type='text/plain; charset=utf-8')
