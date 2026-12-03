@@ -630,6 +630,7 @@ class PlatformSmokeTests(TestCase):
         listing=Listing.objects.create(author=self.user,kind='service',title='Пост после модерации',description='Описание',city=self.city,category='Мастер',status='moderation',publish_now=True)
         request=RequestFactory().post('/admin/')
         request.user=self.user
+        request.session=self.client.session
         request._messages=FallbackStorage(request)
         model_admin=ListingAdmin(Listing,AdminSite())
         with patch('market.admin.send_publication',return_value='vk-post-555'):
