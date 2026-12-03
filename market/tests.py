@@ -528,3 +528,11 @@ class PlatformSmokeTests(TestCase):
         self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'completed'})
         application.refresh_from_db()
         self.assertEqual(application.status,'new')
+
+
+    def test_health_endpoint_checks_database_and_reports_storage_type(self):
+        response=self.client.get(reverse('health'))
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()['database'],'ok')
+        self.assertIn('persistent_database',response.json())
+        self.assertIn('database_engine',response.json())
