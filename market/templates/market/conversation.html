@@ -1,0 +1,9 @@
+{% extends 'market/base.html' %}{% block content %}
+<section class="pagehero"><div class="eyebrow">ПЕРЕПИСКА ПО ОТКЛИКУ</div><h1>{{ other_user.get_full_name|default:other_user.username }}</h1><p><a href="{% url 'listing_detail' application.listing_id %}">{{ application.listing.title }}</a> · {{ application.listing.city.name }} · {{ application.get_status_display }}</p><a class="textlink" href="{% url 'my_messages' %}">← Все переписки</a></section>
+<section class="section conversation-section">
+  <div class="conversation-history">
+    {% if initial_message %}<article class="chat-message mine"><b>{{ application.applicant.get_full_name|default:application.applicant.username }}</b><p>{{ initial_message|linebreaksbr }}</p><small>{{ application.created_at|date:'d.m.Y H:i' }} · Отклик</small></article>{% endif %}
+    {% for item in thread_messages %}<article class="chat-message {% if item.sender_id == user.id %}mine{% else %}theirs{% endif %}"><b>{{ item.sender.get_full_name|default:item.sender.username }}</b><p>{{ item.body|linebreaksbr }}</p><small>{{ item.created_at|date:'d.m.Y H:i' }}{% if item.read_at and item.sender_id == user.id %} · Прочитано{% endif %}</small></article>{% empty %}{% if not initial_message %}<div class="empty">Напишите первое сообщение, чтобы начать диалог.</div>{% endif %}{% endfor %}
+  </div>
+  <form method="post" class="conversation-form">{% csrf_token %}{{ form.body }}{{ form.body.errors }}<button class="button" type="submit">Отправить сообщение</button></form>
+</section>{% endblock %}
