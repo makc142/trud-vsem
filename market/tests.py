@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
 from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport, SiteVisit, UserConsent
-from market.distribution import make_hashtag, build_post_text, queue_social_publications
+from market.distribution import make_hashtag, build_post_text, queue_social_publications, cities_for_listing
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
 from market.admin import ListingAdmin
