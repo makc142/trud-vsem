@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
-from .models import Listing,Comment,Category,City,PricingPlan,Application
+from .models import Listing,Comment,Category,City,PricingPlan,Application,CandidateProfile
 class RegisterForm(forms.ModelForm):
     password=forms.CharField(widget=forms.PasswordInput,min_length=8,label='Пароль')
     class Meta:
@@ -61,3 +61,19 @@ class ApplicationForm(forms.ModelForm):
         fields=['message']
         labels={'message':'Сопроводительное сообщение'}
         widgets={'message':forms.Textarea(attrs={'rows':4,'placeholder':'Расскажите о своём опыте и почему вам подходит эта работа...'})}
+
+
+class CandidateProfileForm(forms.ModelForm):
+    class Meta:
+        model=CandidateProfile
+        fields=['profession','city','experience','about','salary_min','salary_max','public']
+        widgets={'about':forms.Textarea(attrs={'rows':6,'placeholder':'Расскажите о навыках, опыте и том, какую работу ищете'}),'profession':forms.TextInput(attrs={'placeholder':'Например: водитель, менеджер по продажам'}),'experience':forms.TextInput(attrs={'placeholder':'Например: 3 года, без опыта'}),'salary_min':forms.NumberInput(attrs={'min':0}),'salary_max':forms.NumberInput(attrs={'min':0})}
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.fields['city'].queryset=City.objects.filter(is_active=True).order_by('name')
+        self.fields['city'].required=False
+    def clean(self):
+        cleaned=super().clean()
+        low,high=cleaned.get('salary_min'),cleaned.get('salary_max')
+        if low and high and low>high: self.add_error('salary_max','Зарплата «до» не может быть меньше зарплаты «от».')
+        return cleaned
