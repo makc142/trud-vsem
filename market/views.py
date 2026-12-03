@@ -237,9 +237,11 @@ def profession_suggestions(request):
 def my_messages(request):
     applications=Application.objects.filter(
         Q(listing__author=request.user) | Q(applicant=request.user)
-    ).select_related('listing','listing__city','listing__author','applicant')
+    ).select_related('listing','listing__city','listing__author','applicant').order_by('-updated_at')
+    paginator=Paginator(applications,20)
+    page_obj=paginator.get_page(request.GET.get('page',1))
     conversations=[]
-    for application in applications:
+    for application in page_obj.object_list:
         latest=application.messages.select_related('sender').order_by('-created_at').first()
         unread=application.messages.filter(read_at__isnull=True).exclude(sender=request.user).count()
         other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
@@ -253,7 +255,7 @@ def my_messages(request):
         key=lambda item: item['last_message'].created_at if item['last_message'] else item['application'].updated_at,
         reverse=True,
     )
-    return render(request,'market/messages.html',{'conversations':conversations})
+    return render(request,'market/messages.html',{'conversations':conversations,'page_obj':page_obj})
 
 
 @login_required
@@ -272,6 +274,7 @@ def application_conversation(request, application_id):
                 sender=request.user,
                 body=form.cleaned_data['body'].strip(),
             )
+            application.save(update_fields=['updated_at'])
             return redirect('application_conversation',application_id=application.pk)
         messages.error(request,'Введите сообщение длиной не более 3000 символов.')
     else:
