@@ -47,6 +47,40 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Устранить протечку')
 
+    def test_registration_and_login_flow(self):
+        response = self.client.post('/register/', {
+            'username': 'newuser',
+            'email': 'newuser@example.com',
+            'first_name': 'New',
+            'last_name': 'User',
+            'password': 'StrongPass123!',
+        })
+        self.assertRedirects(response, reverse('dashboard'))
+        self.assertTrue(User.objects.filter(username='newuser').exists())
+        self.client.logout()
+        response = self.client.post('/login/', {
+            'username': 'newuser',
+            'password': 'StrongPass123!',
+        })
+        self.assertRedirects(response, reverse('dashboard'))
+        self.assertTrue('_auth_user_id' in self.client.session)
+
+    def test_listing_submission_enters_moderation(self):
+        self.client.force_login(self.user)
+        response = self.client.post('/create/', {
+            'kind': 'service',
+            'title': 'Нужен сантехник',
+            'description': 'Устранить протечку под раковиной',
+            'city': str(self.city.pk),
+            'category_ref': str(self.leaf.pk),
+            'distribution_scope': 'one',
+            'privacy_consent': 'on',
+        })
+        self.assertRedirects(response, reverse('dashboard'))
+        created = Listing.objects.get(title='Нужен сантехник')
+        self.assertEqual(created.status, 'moderation')
+        self.assertEqual(created.category, self.leaf.name)
+
     def test_register_and_login_pages_render(self):
         self.assertEqual(self.client.get('/register/').status_code, 200)
         self.assertEqual(self.client.get('/login/').status_code, 200)
