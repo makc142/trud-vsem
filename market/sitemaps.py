@@ -37,7 +37,7 @@ class CategorySitemap(Sitemap):
         return Category.objects.filter(is_active=True).exclude(name='Партнёрские программы').exclude(parent__name='Партнёрские программы').exclude(parent__parent__name='Партнёрские программы').order_by('slug')
 
     def location(self,item):
-        return reverse('category',kwargs={'slug':item.slug})
+        return reverse('category_path',kwargs={'category_path':item.url_path})
 
 
 class ListingSitemap(Sitemap):

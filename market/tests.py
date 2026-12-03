@@ -29,13 +29,27 @@ class BreadcrumbStructuredDataTests(TestCase):
 
     def test_category_page_has_valid_breadcrumb_json_ld(self):
         category = Category.objects.create(name='Репетиторы', slug='tutors-breadcrumb')
-        response = self.client.get(reverse('category', kwargs={'slug': category.slug}))
+        response = self.client.get(reverse('category_path', kwargs={'category_path': category.url_path}))
         self.assertEqual(response.status_code, 200)
         scripts = response.content.decode().split('<script type="application/ld+json">')
         raw = next(part.split('</script>', 1)[0] for part in scripts[1:] if 'BreadcrumbList' in part)
         schema = json.loads(raw)
         self.assertEqual(schema['@type'], 'BreadcrumbList')
         self.assertEqual(schema['itemListElement'][-1]['name'], 'Репетиторы')
+
+
+class CategoryHierarchySeoTests(TestCase):
+    def test_category_path_contains_full_hierarchy_and_legacy_url_redirects(self):
+        root = Category.objects.create(name='Ремонт', slug='repair-seo')
+        group = Category.objects.create(name='Сантехника', slug='plumbing-seo', parent=root)
+        leaf = Category.objects.create(name='Установка смесителя', slug='mixer-seo', parent=group)
+        path = 'repair-seo/plumbing-seo/mixer-seo'
+        response = self.client.get(reverse('category_path', kwargs={'category_path': path}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Установка смесителя')
+        legacy = self.client.get(reverse('category', kwargs={'slug': leaf.slug}))
+        self.assertEqual(legacy.status_code, 302)
+        self.assertEqual(legacy.url, reverse('category_path', kwargs={'category_path': path}))
 
 class JobPostingStructuredDataTests(TestCase):
     def test_public_job_page_includes_safe_jobposting_json_ld(self):

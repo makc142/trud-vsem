@@ -26,6 +26,15 @@ class Category(models.Model):
     def __str__(self):
         return f'{self.parent.name} → {self.name}' if self.parent_id else self.name
     @property
+    def url_path(self):
+        parts = [self.slug]
+        node = self.parent
+        while node is not None:
+            parts.append(node.slug)
+            node = node.parent
+        return '/'.join(reversed(parts))
+
+    @property
     def full_path(self):
         parts = [self.name]
         node = self.parent
