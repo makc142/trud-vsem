@@ -284,8 +284,8 @@ class PlatformSmokeTests(TestCase):
         self.assertFalse(Application.objects.filter(listing=job, applicant=self.user).exists())
 
     def test_catalog_supports_salary_schedule_district_and_sort_filters(self):
-        Listing.objects.create(author=self.user, kind='job', title='Вакансия с оплатой', description='Тест', city=self.city, salary_from=80000, salary_to=100000, schedule='Сменный график', location_details='Индустриальный район', status='published')
-        response=self.client.get('/catalog/?salary_min=70000&salary_max=110000&schedule=сменный&district=Индустриальный&sort=salary_high')
+        Listing.objects.create(author=self.user, kind='job', title='Вакансия с оплатой', description='Тест', city=self.city, salary_from=80000, salary_to=100000, schedule='Сменный график', location_details='Индустриальный район', distribution_scope='all', status='published')
+        response=self.client.get('/catalog/?city=&salary_min=70000&salary_max=110000&schedule=сменный&district=Индустриальный&sort=salary_high')
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Вакансия с оплатой')
         self.assertEqual(response.context['sort'],'salary_high')
