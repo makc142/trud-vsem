@@ -341,11 +341,14 @@ class PlatformSmokeTests(TestCase):
         CandidateProfile.objects.create(user=visible,profession='Электрик',city=self.city,public=True)
         CandidateProfile.objects.create(user=hidden,profession='Сварщик',city=self.city,public=False)
         CandidateProfile.objects.create(user=elsewhere,profession='Электрик',city=other,public=True)
+        session=self.client.session
+        session['active_city_slug']=self.city.slug
+        session.save()
         response=self.client.get(reverse('candidate_directory'))
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'visible')
-        self.assertNotContains(response,'hidden')
-        self.assertNotContains(response,'elsewhere')
+        self.assertNotContains(response,f'/candidate/{hidden.pk}/')
+        self.assertNotContains(response,f'/candidate/{elsewhere.pk}/')
 
     def test_candidate_directory_searches_profession(self):
         candidate=User.objects.create_user(username='candidate',password='StrongPass123!')
