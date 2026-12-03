@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
-from .models import Listing,Comment,Category,City,PricingPlan
+from .models import Listing,Comment,Category,City,PricingPlan,Application
 class RegisterForm(forms.ModelForm):
     password=forms.CharField(widget=forms.PasswordInput,min_length=8,label='Пароль')
     class Meta:
@@ -53,3 +53,11 @@ class ListingForm(forms.ModelForm):
         return cleaned
 class CommentForm(forms.ModelForm):
     class Meta: model=Comment; fields=['body']; labels={'body':'Комментарий'}; widgets={'body':forms.Textarea(attrs={'rows':3,'placeholder':'Напишите сообщение...','maxlength':2000})}
+
+
+class ApplicationForm(forms.ModelForm):
+    class Meta:
+        model=Application
+        fields=['message']
+        labels={'message':'Сопроводительное сообщение'}
+        widgets={'message':forms.Textarea(attrs={'rows':4,'placeholder':'Расскажите о своём опыте и почему вам подходит эта работа...'})}
