@@ -26,6 +26,14 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['status'], 'ok')
 
+    def test_login_returns_user_to_posting_page(self):
+        response=self.client.post(reverse('login')+'?next=/create/', {'username':'tester','password':'StrongPass123!','next':'/create/'})
+        self.assertRedirects(response,'/create/')
+
+    def test_login_rejects_external_next_redirect(self):
+        response=self.client.post(reverse('login'), {'username':'tester','password':'StrongPass123!','next':'//evil.example'})
+        self.assertRedirects(response,reverse('dashboard'))
+
     def test_homepage_renders_with_cyrillic_city_slug(self):
         City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
         response = self.client.get(reverse('home'))
