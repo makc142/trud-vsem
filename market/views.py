@@ -4,7 +4,7 @@ import re
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.contrib.auth.models import User
 from django.db.models import Q, Avg
@@ -71,12 +71,39 @@ def select_region(request):
 
 def home(request):
     city = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
-    listings=_city_listings(Listing.objects.filter(status='published').select_related('city','author'), city).order_by('-created_at')[:8]
-    cities=City.objects.filter(is_active=True).order_by('name')[:18]
-    partners=PartnerProgram.objects.filter(is_active=True)
-    categories=Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children__children')
-    banners=BannerAd.objects.filter(is_active=True,placement='home_top')
-    return render(request,'market/home.html',{'listings':listings,'cities':cities,'partners':partners,'categories':categories,'banners':banners,'active_city':city})
+    listings = _city_listings(Listing.objects.filter(status='published', publish_to_site=True).exclude(kind='partner').select_related('city','author'), city).order_by('-created_at')[:6]
+    categories = Category.objects.filter(parent__isnull=True, is_active=True).exclude(name='Партнёрские программы').prefetch_related('children__children')
+    banners = BannerAd.objects.filter(is_active=True, placement='home_top')
+    return render(request, 'market/home.html', {'listings': listings, 'categories': categories, 'banners': banners, 'active_city': city})
+
+
+@user_passes_test(lambda user: user.is_active and user.is_staff)
+def admin_metrics(request):
+    from django.contrib.auth.models import User
+    from django.db.models import Count
+    from datetime import timedelta
+    now = timezone.now()
+    day_ago, week_ago, month_ago = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
+    listings, applications, publications, payments = Listing.objects.all(), Application.objects.all(), Publication.objects.all(), Payment.objects.all()
+    top_cities = City.objects.annotate(published_count=Count('listings', filter=Q(listings__status='published'))).filter(published_count__gt=0).order_by('-published_count', 'name')[:10]
+    daily_listings = [{'date': (now.date() - timedelta(days=i)).strftime('%d.%m'), 'count': listings.filter(created_at__date=now.date() - timedelta(days=i)).count()} for i in range(13, -1, -1)]
+    context = {
+        'users_total': User.objects.count(), 'users_day': User.objects.filter(date_joined__gte=day_ago).count(),
+        'users_week': User.objects.filter(date_joined__gte=week_ago).count(), 'users_month': User.objects.filter(date_joined__gte=month_ago).count(),
+        'listings_total': listings.count(), 'listings_published': listings.filter(status='published').count(),
+        'listings_moderation': listings.filter(status='moderation').count(), 'listings_draft': listings.filter(status='draft').count(),
+        'listings_rejected': listings.filter(status='rejected').count(), 'listings_day': listings.filter(created_at__gte=day_ago).count(),
+        'listings_week': listings.filter(created_at__gte=week_ago).count(), 'applications_total': applications.count(),
+        'applications_new': applications.filter(status='new').count(), 'applications_week': applications.filter(created_at__gte=week_ago).count(),
+        'applications_accepted': applications.filter(status__in=['accepted','completed']).count(), 'cities_total': City.objects.filter(is_active=True).count(),
+        'categories_total': Category.objects.filter(is_active=True).exclude(parent__name='Партнёрские программы').count(),
+        'channels_active': SocialChannel.objects.filter(is_active=True).count(), 'publications_total': publications.count(),
+        'publications_sent': publications.filter(status='sent').count(), 'publications_queued': publications.filter(status='queued').count(),
+        'publications_failed': publications.filter(status='failed').count(), 'payments_pending': payments.filter(status='pending').count(),
+        'payments_succeeded': payments.filter(status='succeeded').count(), 'referral_clicks_week': ReferralClick.objects.filter(created_at__gte=week_ago).count(),
+        'top_cities': top_cities, 'daily_listings': daily_listings,
+    }
+    return render(request, 'market/admin_metrics.html', context)
 def catalog(request):
     qs=Listing.objects.filter(status='published').select_related('city')
     q=request.GET.get('q',''); city_slug=request.GET.get('city') if 'city' in request.GET else request.session.get('active_city_slug',''); kind=request.GET.get('kind',''); category=request.GET.get('category','')

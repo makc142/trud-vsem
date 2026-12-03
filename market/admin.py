@@ -7,6 +7,7 @@ from .management.commands.publish_social_queue import send_publication
 admin.site.site_header='Труд всем · Управление платформой'
 admin.site.site_title='Труд всем'
 admin.site.index_title='Панель управления'
+admin.site.index_template='market/admin_index.html'
 @admin.register(City)
 class CityAdmin(admin.ModelAdmin): list_display=('name','region','is_active','is_million_plus'); list_filter=('region','is_active'); search_fields=('name','region'); prepopulated_fields={'slug':('name',)}
 @admin.register(Category)

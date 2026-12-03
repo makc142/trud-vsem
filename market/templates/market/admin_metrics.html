@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="module" style="padding:18px;margin-bottom:20px"><h2>Основные показатели платформы</h2><p>Операционная сводка «Труд всем». Данные обновляются при открытии страницы.</p></div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px">
+<div class="module" style="padding:18px"><h3>Пользователи</h3><div style="font-size:30px;font-weight:700">{{ users_total }}</div><p>За день: {{ users_day }} · 7 дней: {{ users_week }} · 30 дней: {{ users_month }}</p></div>
+<div class="module" style="padding:18px"><h3>Объявления</h3><div style="font-size:30px;font-weight:700">{{ listings_total }}</div><p>Опубликовано: {{ listings_published }} · На проверке: {{ listings_moderation }} · Черновики: {{ listings_draft }} · Отклонено: {{ listings_rejected }}</p><p>Новых за день: {{ listings_day }} · за 7 дней: {{ listings_week }}</p></div>
+<div class="module" style="padding:18px"><h3>Отклики</h3><div style="font-size:30px;font-weight:700">{{ applications_total }}</div><p>Новых: {{ applications_new }} · За 7 дней: {{ applications_week }} · Приглашено/завершено: {{ applications_accepted }}</p></div>
+<div class="module" style="padding:18px"><h3>География и каталог</h3><div style="font-size:30px;font-weight:700">{{ cities_total }} городов</div><p>Активных рубрик: {{ categories_total }}</p></div>
+<div class="module" style="padding:18px"><h3>Публикации в сообществах</h3><div style="font-size:30px;font-weight:700">{{ publications_total }}</div><p>Успешно: {{ publications_sent }} · В очереди: {{ publications_queued }} · Ошибки: {{ publications_failed }}</p><p>Активных каналов: {{ channels_active }}</p></div>
+<div class="module" style="padding:18px"><h3>Платежи</h3><div style="font-size:30px;font-weight:700">{{ payments_succeeded }}</div><p>Успешно · Ожидают: {{ payments_pending }}</p></div>
+<div class="module" style="padding:18px"><h3>Переходы по партнёрским ссылкам</h3><div style="font-size:30px;font-weight:700">{{ referral_clicks_week }}</div><p>За последние 7 дней</p></div></div>
+<div class="module" style="padding:18px;margin-bottom:20px"><h2>Объявления за последние 14 дней</h2><table style="width:100%"><thead><tr><th>Дата</th><th>Новые объявления</th></tr></thead><tbody>{% for day in daily_listings %}<tr><td>{{ day.date }}</td><td>{{ day.count }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="module" style="padding:18px"><h2>Города с наибольшим числом активных объявлений</h2><table style="width:100%"><thead><tr><th>Город</th><th>Опубликовано</th></tr></thead><tbody>{% for city in top_cities %}<tr><td>{{ city.name }}</td><td>{{ city.published_count }}</td></tr>{% empty %}<tr><td colspan="2">Пока нет опубликованных объявлений</td></tr>{% endfor %}</tbody></table></div>
+<p style="margin-top:18px"><a href="/admin/">← Вернуться в управление</a></p>{% endblock %}
