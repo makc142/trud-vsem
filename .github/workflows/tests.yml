@@ -44,5 +44,7 @@ jobs:
         run: python manage.py check
       - name: Check migrations
         run: python manage.py makemigrations --check --dry-run
+      - name: Collect static assets
+        run: python manage.py collectstatic --noinput
       - name: Run regression tests
         run: python manage.py test --verbosity 2
