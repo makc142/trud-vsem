@@ -708,3 +708,17 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get(reverse('listing_detail',args=[self.listing.pk]))
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Запросить услугу')
+
+
+    def test_sitemap_contains_published_listings_and_public_city_pages(self):
+        response=self.client.get(reverse('sitemap'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,f'/listing/{self.listing.pk}/')
+        self.assertContains(response,'/city/perm/')
+
+    def test_robots_txt_excludes_private_areas_and_links_sitemap(self):
+        response=self.client.get(reverse('robots_txt'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Disallow: /admin/')
+        self.assertContains(response,'Disallow: /dashboard/')
+        self.assertContains(response,'Sitemap:')
