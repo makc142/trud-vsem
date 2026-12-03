@@ -259,15 +259,21 @@ def candidate_profile(request,user_id):
     profile=get_object_or_404(CandidateProfile.objects.select_related('user','city'),user_id=user_id,public=True,user__is_active=True)
     return render(request,'market/candidate_profile.html',{'profile':profile})
 
+def _safe_next(request, fallback='dashboard'):
+    target=request.POST.get('next') or request.GET.get('next') or ''
+    if target.startswith('/') and not target.startswith('//'):
+        return redirect(target)
+    return redirect(fallback)
+
 def register(request):
     form=RegisterForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
-        user=form.save(); login(request,user); return redirect('dashboard')
+        user=form.save(); login(request,user); return _safe_next(request)
     return render(request,'market/auth.html',{'form':form,'heading':'Создать аккаунт','button':'Зарегистрироваться'})
 def login_view(request):
     if request.method=='POST':
         user=authenticate(request,username=request.POST.get('username'),password=request.POST.get('password'))
-        if user: login(request,user); return redirect('dashboard')
+        if user: login(request,user); return _safe_next(request)
         messages.error(request,'Неверный логин или пароль.')
     return render(request,'market/auth.html',{'heading':'Войти','login_mode':True,'button':'Войти'})
 @login_required
