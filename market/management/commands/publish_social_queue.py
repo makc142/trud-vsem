@@ -65,7 +65,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         limit = max(1, min(options['limit'], 500))
         now = timezone.now()
-        queue = Publication.objects.filter(status='queued').filter(
+        queue = Publication.objects.filter(status='queued', channel__is_active=True).filter(
             models_q_scheduled(now)
         ).select_related('channel', 'listing').order_by('created_at')[:limit]
         sent = failed = waiting = 0
