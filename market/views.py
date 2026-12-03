@@ -188,6 +188,22 @@ def dashboard(request):
     profile,_=CandidateProfile.objects.get_or_create(user=request.user)
     public_candidate_ids=set(CandidateProfile.objects.filter(public=True,user__is_active=True).values_list('user_id',flat=True))
     return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent,'candidate_profile':profile,'public_candidate_ids':public_candidate_ids})
+def candidate_directory(request):
+    qs=CandidateProfile.objects.filter(public=True,user__is_active=True).select_related('user','city')
+    city_slug=request.GET.get('city') if 'city' in request.GET else request.session.get('active_city_slug','')
+    city=City.objects.filter(slug=city_slug,is_active=True).first() if city_slug else None
+    if city_slug and not city: city_slug=''
+    if city: qs=qs.filter(city=city)
+    q=request.GET.get('q','').strip()
+    if q:
+        term=re.escape(q)
+        qs=qs.filter(Q(profession__iregex=term)|Q(experience__iregex=term)|Q(about__iregex=term)|Q(user__first_name__iregex=term)|Q(user__last_name__iregex=term))
+    paginator=Paginator(qs.order_by('-updated_at'),20)
+    try: page_obj=paginator.page(request.GET.get('page',1))
+    except (PageNotAnInteger,EmptyPage): page_obj=paginator.page(1)
+    params=request.GET.copy(); params.pop('page',None)
+    return render(request,'market/candidate_directory.html',{'profiles':page_obj.object_list,'page_obj':page_obj,'query_string':params.urlencode(),'q':q,'selected_city':city_slug,'cities':City.objects.filter(is_active=True).order_by('name'),'active_city':city})
+
 @login_required
 def edit_candidate_profile(request):
     profile,_=CandidateProfile.objects.get_or_create(user=request.user)
