@@ -44,6 +44,12 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.context['listings_total'], 1)
         self.assertEqual(response.context['listings_published'], 1)
 
+    def test_seed_categories_adds_expanded_service_roots(self):
+        call_command('seed_categories')
+        self.assertTrue(Category.objects.filter(name='Автоуслуги', parent__isnull=True).exists())
+        self.assertTrue(Category.objects.filter(name='Репетиторы и обучение', parent__isnull=True).exists())
+        self.assertTrue(Category.objects.filter(name='Работа на производстве и в торговле', parent__isnull=True).exists())
+
     def test_category_seed_command_completes(self):
         call_command('seed_categories')
         self.assertTrue(Category.objects.filter(parent__isnull=True, is_active=True).exists())
@@ -75,7 +81,7 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(self.client.session.get('active_city_slug'), city.slug)
 
     def test_catalog_and_key_public_pages_render(self):
-        for path in ['/catalog/', '/pricing/', '/legal/terms/', '/legal/privacy/']:
+        for path in ['/catalog/', '/legal/terms/', '/legal/privacy/']:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)

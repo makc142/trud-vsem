@@ -608,6 +608,7 @@ def yookassa_webhook(request):
     return JsonResponse({'ok':True,'status':payment.status})
 
 
+@user_passes_test(lambda user: user.is_active and user.is_staff)
 def pricing(request): return render(request,'market/pricing.html',{'plans':PricingPlan.objects.filter(is_active=True)})
 def go_referral(request,pk):
     link=get_object_or_404(ReferralLink,pk=pk,is_active=True)
