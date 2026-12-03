@@ -13,6 +13,7 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -144,7 +145,8 @@ def listing_detail(request,pk):
     application_form=ApplicationForm()
     my_application=listing.applications.filter(applicant=request.user).first() if request.user.is_authenticated else None
     already_applied=bool(my_application)
-    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'banners':banners,'referral':referral})
+    is_favorite=request.user.is_authenticated and Favorite.objects.filter(user=request.user,listing=listing).exists()
+    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral})
 @login_required
 def apply_to_listing(request,pk):
     listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig'])
@@ -284,6 +286,29 @@ def submit_review(request, application_id):
         messages.success(request,'Отзыв отправлен на проверку. После модерации он появится в профиле.')
         return redirect('application_conversation',application_id=application.pk)
     return render(request,'market/review_form.html',{'form':form,'application':application,'reviewee':reviewee})
+
+
+@login_required
+def my_favorites(request):
+    favorites=Favorite.objects.filter(user=request.user,listing__status='published').select_related('listing','listing__city','listing__author')
+    page_obj=Paginator(favorites,20).get_page(request.GET.get('page',1))
+    return render(request,'market/favorites.html',{'favorites':page_obj.object_list,'page_obj':page_obj})
+
+
+@login_required
+@require_POST
+def toggle_favorite(request, listing_id):
+    listing=get_object_or_404(Listing,pk=listing_id,status='published')
+    favorite,created=Favorite.objects.get_or_create(user=request.user,listing=listing)
+    if created:
+        messages.success(request,'Объявление добавлено в избранное.')
+    else:
+        favorite.delete()
+        messages.info(request,'Объявление удалено из избранного.')
+    next_url=request.POST.get('next','')
+    if next_url and url_has_allowed_host_and_scheme(next_url,allowed_hosts={request.get_host()},require_https=request.is_secure()):
+        return redirect(next_url)
+    return redirect('listing_detail',pk=listing.pk)
 
 
 @login_required
