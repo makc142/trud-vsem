@@ -1,0 +1,25 @@
+{% extends 'market/base.html' %}{% block content %}
+<section class="formpage narrow"><div class="eyebrow">ОПЛАТА РАЗМЕЩЕНИЯ</div><h1>Платёж №{{ payment.pk }}</h1>
+<div class="payment-card">
+  <p><b>Объявление:</b> {% if payment.listing %}{{ payment.listing.title }}{% else %}Дополнительная услуга{% endif %}</p>
+  <p><b>Тариф:</b> {{ payment.plan.title|default:'Размещение' }}</p>
+  <p><b>Сумма:</b> {{ payment.amount }} ₽</p>
+  <p><b>Статус:</b> <span class="status-pill">{{ payment.get_status_display|default:payment.status }}</span></p>
+  {% if payment.status == 'succeeded' %}
+    <div class="success-note">Оплата подтверждена. Объявление отправлено на модерацию. После одобрения оно появится на сайте и попадёт в очередь публикации.</div>
+    <a class="button" href="{% url 'dashboard' %}">Перейти в кабинет</a>
+  {% elif payment.status == 'canceled' %}
+    <p class="muted">Предыдущая попытка оплаты отменена.</p>
+    <a class="button" href="{% url 'start_payment' payment.pk %}">Повторить оплату</a>
+  {% else %}
+    {% if gateway_error %}<p class="warning-note">{{ gateway_error }}</p>{% endif %}
+    {% if not gateway_ready %}
+      <p class="muted">Платёжный шлюз подготовлен, но магазин ещё не подключён. После добавления YOOKASSA_SHOP_ID и YOOKASSA_SECRET_KEY в настройки сайта можно будет вернуться к оплате.</p>
+    {% elif payment.provider_id %}
+      <p class="muted">Ожидаем подтверждение от платёжной системы. Обновите статус через несколько секунд.</p>
+      <a class="button" href="{% url 'payment_status' payment.pk %}">Проверить статус</a>
+    {% else %}
+      <a class="button" href="{% url 'start_payment' payment.pk %}">Перейти к оплате</a>
+    {% endif %}
+  {% endif %}
+</div></section>{% endblock %}
