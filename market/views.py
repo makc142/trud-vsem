@@ -149,7 +149,7 @@ def listing_detail(request,pk):
     return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral})
 @login_required
 def apply_to_listing(request,pk):
-    listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig'])
+    listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig','service'])
     if request.method!='POST':
         return redirect('listing_detail',pk=pk)
     if listing.author_id==request.user.id:
@@ -164,7 +164,7 @@ def apply_to_listing(request,pk):
         if created:
             if application.message:
                 ApplicationMessage.objects.create(application=application,sender=request.user,body=application.message)
-            messages.success(request,'Отклик отправлен работодателю.')
+            messages.success(request,'Запрос отправлен владельцу объявления.' if listing.kind=='service' else 'Отклик отправлен работодателю.')
         else:
             messages.info(request,'Вы уже откликались на эту вакансию.')
     else:
