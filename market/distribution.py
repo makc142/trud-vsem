@@ -15,6 +15,8 @@ def cities_for_listing(listing):
         return City.objects.filter(is_active=True)
     if listing.distribution_scope == 'selected':
         return listing.target_cities.filter(is_active=True)
+    if listing.distribution_scope == 'regions':
+        return City.objects.filter(is_active=True, region__in=(listing.target_regions or []))
     return City.objects.filter(pk=listing.city_id, is_active=True)
 
 

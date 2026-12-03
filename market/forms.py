@@ -31,6 +31,24 @@ class RegisterForm(forms.ModelForm):
         if commit: u.save()
         return u
 class ListingForm(forms.ModelForm):
+    distribution_scope = forms.ChoiceField(
+        choices=[
+            ('one', 'Только выбранный город'),
+            ('selected', 'Несколько выбранных городов'),
+            ('regions', 'Один или несколько регионов'),
+            ('all', 'Все активные города России'),
+        ],
+        label='Где показывать объявление',
+        initial='one',
+    )
+    target_cities = forms.ModelMultipleChoiceField(
+        queryset=City.objects.none(), required=False, label='Выберите города',
+        widget=forms.SelectMultiple(attrs={'size': 7, 'data-city-targets': '1'}),
+    )
+    target_regions = forms.MultipleChoiceField(
+        choices=(), required=False, label='Выберите регионы',
+        widget=forms.SelectMultiple(attrs={'size': 7, 'data-region-targets': '1'}),
+    )
     category_ref = forms.CharField(
         required=True,
         label='Профессия или специальность',
@@ -46,7 +64,7 @@ class ListingForm(forms.ModelForm):
     class Meta:
         model = Listing
         fields = [
-            'kind', 'title', 'description', 'city', 'category_ref',
+            'kind', 'title', 'description', 'city', 'distribution_scope', 'target_cities', 'category_ref',
             'salary_from', 'salary_to', 'price_text', 'schedule', 'budget',
             'deadline', 'location_details', 'contact_name', 'contact_phone',
             'contact_text', 'publish_contacts', 'privacy_consent', 'anonymous',
@@ -81,6 +99,12 @@ class ListingForm(forms.ModelForm):
             ('gig', 'Подработка или разовое задание'),
             ('service', 'Услуги'),
         ]
+        self.fields['target_cities'].queryset = City.objects.filter(is_active=True).order_by('region', 'name')
+        regions = City.objects.filter(is_active=True).exclude(region='').values_list('region', flat=True).distinct().order_by('region')
+        self.fields['target_regions'].choices = [(region, region) for region in regions]
+        if self.instance and self.instance.pk:
+            self.fields['distribution_scope'].initial = self.instance.distribution_scope
+            self.fields['target_regions'].initial = self.instance.target_regions
 
     def clean(self):
         cleaned = super().clean()
@@ -93,6 +117,11 @@ class ListingForm(forms.ModelForm):
         ) if profession else None
         cleaned['category_ref'] = category
         kind = cleaned.get('kind')
+        scope = cleaned.get('distribution_scope', 'one')
+        if scope == 'selected' and not cleaned.get('target_cities'):
+            self.add_error('target_cities', 'Выберите хотя бы один город.')
+        if scope == 'regions' and not cleaned.get('target_regions'):
+            self.add_error('target_regions', 'Выберите хотя бы один регион.')
         if not cleaned.get('privacy_consent'):
             self.add_error('privacy_consent', 'Необходимо согласие на обработку персональных данных.')
         if cleaned.get('publish_contacts') and not (cleaned.get('contact_phone') or cleaned.get('contact_text')):

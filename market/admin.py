@@ -24,9 +24,9 @@ class ChannelAdmin(admin.ModelAdmin):
     def formfield_for_dbfield(self,db_field,request,**kwargs):
         field=super().formfield_for_dbfield(db_field,request,**kwargs)
         if db_field.name=='external_id':
-            field.help_text='VK: числовой ID сообщества или club12345. Telegram: @имя_канала или chat_id вида -100123456789.'
+            field.help_text='VK: ID сообщества или club12345; Telegram: @канал или chat_id; MAX: числовой chat_id; OK: числовой ID группы.'
         if db_field.name=='credential_env_key':
-            field.help_text='Укажите имя переменной окружения: VK_ACCESS_TOKEN или TELEGRAM_BOT_TOKEN. Сам токен храните только в секретах Render.'
+            field.help_text='Укажите имя переменной окружения с токеном (например VK_ACCESS_TOKEN, TELEGRAM_BOT_TOKEN, MAX_BOT_TOKEN или OK_ACCESS_TOKEN). Сами токены храните только в секретах хостинга.'
         return field
 @admin.register(PartnerProgram)
 class PartnerAdmin(admin.ModelAdmin): list_display=('name','category','is_active')

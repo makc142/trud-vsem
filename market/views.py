@@ -328,13 +328,14 @@ def create_listing(request):
         obj.category = obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text', 'Другое')
         # Distribution is deliberately automatic: the owner configures channels in the private admin.
         obj.platforms = []
-        obj.distribution_scope = 'one'
+        obj.distribution_scope = form.cleaned_data.get('distribution_scope', 'one')
+        obj.target_regions = form.cleaned_data.get('target_regions', []) if obj.distribution_scope == 'regions' else []
         obj.publish_to_site = True
         obj.publish_now = True
         obj.status = 'moderation'
         obj.save()
         form.save_m2m()
-        messages.success(request, 'Объявление отправлено на проверку. После одобрения оно появится на сайте и будет отправлено во все подключённые сообщества вашего города.')
+        messages.success(request, 'Объявление отправлено на проверку. После одобрения оно появится на сайте и будет отправлено в подключённые сообщества выбранных городов или регионов.')
         return redirect('dashboard')
     return render(request, 'market/form.html', {
         'form': form,

@@ -220,6 +220,35 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(created.status, 'moderation')
         self.assertEqual(created.category, self.leaf.name)
 
+    def test_listing_submission_can_target_multiple_regions(self):
+        self.client.force_login(self.user)
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan-regional-target')
+        moscow = City.objects.create(name='Москва', region='Москва', slug='moscow-regional-target')
+        response = self.client.post('/create/', {
+            'kind': 'service', 'title': 'Услуги по регионам',
+            'description': 'Работаем в нескольких регионах',
+            'city': str(self.city.pk), 'category_ref': str(self.leaf.pk),
+            'distribution_scope': 'regions',
+            'target_regions': [self.city.region, kazan.region],
+            'privacy_consent': 'on',
+        })
+        self.assertRedirects(response, reverse('dashboard'))
+        created = Listing.objects.get(title='Услуги по регионам')
+        self.assertEqual(created.distribution_scope, 'regions')
+        self.assertEqual(created.target_regions, [self.city.region, kazan.region])
+        self.assertEqual(set(cities_for_listing(created).values_list('name', flat=True)), {'Пермь', 'Казань'})
+        self.assertNotIn('Москва', cities_for_listing(created).values_list('name', flat=True))
+
+    def test_listing_submission_requires_region_selection_for_region_scope(self):
+        self.client.force_login(self.user)
+        response = self.client.post('/create/', {
+            'kind': 'service', 'title': 'Публикация без региона', 'description': 'Описание',
+            'city': str(self.city.pk), 'category_ref': str(self.leaf.pk),
+            'distribution_scope': 'regions', 'privacy_consent': 'on',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Listing.objects.filter(title='Публикация без региона').exists())
+
     def test_listing_accepts_free_text_profession_without_catalog_match(self):
         self.client.force_login(self.user)
         response=self.client.post('/create/', {'kind':'service','title':'Нужен помощник по участку','description':'Уборка и вывоз веток','city':str(self.city.pk),'category_ref':'Уборщик территории','distribution_scope':'one','privacy_consent':'on'})
@@ -301,6 +330,24 @@ class PlatformSmokeTests(TestCase):
         self.assertIn('#устранение_протечек', text)
         self.assertIn('#пермь', text)
         self.assertIn('#пермский_край', text)
+
+    def test_queue_social_publications_expands_selected_regions(self):
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan-queue')
+        moscow = City.objects.create(name='Москва', region='Москва', slug='moscow-queue')
+        vk_perm = SocialChannel.objects.create(city=self.city, platform='vk', name='Пермь VK', external_id='12345', credential_env_key='TEST_VK_TOKEN', is_active=True)
+        vk_kazan = SocialChannel.objects.create(city=kazan, platform='vk', name='Казань VK', external_id='12346', credential_env_key='TEST_VK_TOKEN', is_active=True)
+        SocialChannel.objects.create(city=moscow, platform='vk', name='Москва VK', external_id='12347', credential_env_key='TEST_VK_TOKEN', is_active=True)
+        listing = Listing.objects.create(
+            author=self.user, kind='service', title='Региональная услуга',
+            description='Описание', city=self.city, status='published',
+            distribution_scope='regions', target_regions=[self.city.region, kazan.region],
+            publish_now=True,
+        )
+        self.assertEqual(queue_social_publications(listing), 2)
+        self.assertSetEqual(
+            set(Publication.objects.filter(listing=listing).values_list('channel_id', flat=True)),
+            {vk_perm.pk, vk_kazan.pk},
+        )
 
     def test_queue_is_created_once_for_active_channel(self):
         channel = SocialChannel.objects.create(city=self.city, platform='telegram', name='Пермь', is_active=True)
