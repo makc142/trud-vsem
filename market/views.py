@@ -412,8 +412,13 @@ def privacy(request): return render(request,'market/legal.html',{'title':'Пол
 @login_required
 def start_payment(request, payment_id):
     payment=get_object_or_404(Payment.objects.select_related('listing','plan'),pk=payment_id,user=request.user)
+    _sync_payment_state(payment)
+    payment.refresh_from_db()
     if payment.status=='succeeded':
         return redirect('payment_status',payment_id=payment.pk)
+    if payment.status=='canceled':
+        retry=Payment.objects.create(user=payment.user,listing=payment.listing,plan=payment.plan,amount=payment.amount,status='pending')
+        return redirect('start_payment',payment_id=retry.pk)
     return_url=request.build_absolute_uri(reverse('payment_return',args=[payment.pk]))
     try:
         confirmation_url=create_checkout(payment,return_url)
