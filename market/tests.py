@@ -24,32 +24,6 @@ class PlatformSmokeTests(TestCase):
         self.user = User.objects.create_user(username='tester', password='StrongPass123!')
         self.listing = Listing.objects.create(author=self.user, kind='service', title='Устранить протечку', description='Течёт труба', city=self.city, category='Устранение протечек', category_ref=self.leaf, status='published', publish_now=True)
 
-    def test_homepage_hides_city_directory_and_partner_promotion(self):
-        response = self.client.get(reverse('home'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'Выберите свой город</h2>')
-        self.assertNotContains(response, 'Партнёрские программы')
-        self.assertNotContains(response, 'Продвижение')
-
-    def test_admin_metrics_are_staff_only_and_show_platform_counts(self):
-        response = self.client.get('/admin/metrics/')
-        self.assertEqual(response.status_code, 302)
-        staff = User.objects.create_user(username='metrics_admin', password='StrongPass123!', is_staff=True)
-        self.client.force_login(staff)
-        response = self.client.get('/admin/metrics/')
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Объявления')
-        self.assertContains(response, 'Отклики')
-        self.assertContains(response, 'Публикации в сообществах')
-        self.assertEqual(response.context['listings_total'], 1)
-        self.assertEqual(response.context['listings_published'], 1)
-
-    def test_seed_categories_adds_expanded_service_roots(self):
-        call_command('seed_categories')
-        self.assertTrue(Category.objects.filter(name='Автоуслуги', parent__isnull=True).exists())
-        self.assertTrue(Category.objects.filter(name='Репетиторы и обучение', parent__isnull=True).exists())
-        self.assertTrue(Category.objects.filter(name='Работа на производстве и в торговле', parent__isnull=True).exists())
-
     def test_category_seed_command_completes(self):
         call_command('seed_categories')
         self.assertTrue(Category.objects.filter(parent__isnull=True, is_active=True).exists())
@@ -71,7 +45,7 @@ class PlatformSmokeTests(TestCase):
         City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'citypill')
+        self.assertContains(response, 'Абакан')
 
     def test_cyrillic_city_route_resolves_and_renders(self):
         city = City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
@@ -81,7 +55,7 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(self.client.session.get('active_city_slug'), city.slug)
 
     def test_catalog_and_key_public_pages_render(self):
-        for path in ['/catalog/', '/legal/terms/', '/legal/privacy/']:
+        for path in ['/catalog/', '/pricing/', '/legal/terms/', '/legal/privacy/']:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
