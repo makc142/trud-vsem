@@ -29,49 +29,74 @@ class RegisterForm(forms.ModelForm):
         if commit: u.save()
         return u
 class ListingForm(forms.ModelForm):
-    category_ref=forms.CharField(required=True,label='Профессия или специальность',widget=forms.TextInput(attrs={'list':'profession-suggestions','placeholder':'Начните вводить профессию — можно указать любую','autocomplete':'off','data-profession-autocomplete':'1','data-suggest-url':reverse_lazy('profession_suggestions')}))
-    platforms=forms.MultipleChoiceField(required=False, choices=[('vk','ВКонтакте'),('telegram','Telegram')], widget=forms.CheckboxSelectMultiple, label='Социальные сети для публикации',help_text='Сейчас поддерживаются ВКонтакте и Telegram. Публикация выполняется только в подключённые активные сообщества.')
+    category_ref = forms.CharField(
+        required=True,
+        label='Профессия или специальность',
+        widget=forms.TextInput(attrs={
+            'list': 'profession-suggestions',
+            'placeholder': 'Начните вводить профессию — можно указать любую',
+            'autocomplete': 'off',
+            'data-profession-autocomplete': '1',
+            'data-suggest-url': reverse_lazy('profession_suggestions'),
+        }),
+    )
+
     class Meta:
-        model=Listing
-        fields=['kind','title','description','city','category_ref','distribution_scope','target_cities','pricing_plan','platforms','salary_from','salary_to','price_text','schedule','budget','deadline','location_details','contact_name','contact_phone','contact_text','publish_contacts','privacy_consent','anonymous','publish_now','publish_at','partner_program','referral_link']
-        labels={'kind':'Тип объявления','title':'Заголовок','description':'Описание','city':'Город','category_ref':'Профессия или специальность','distribution_scope':'География размещения','target_cities':'Выбранные города','pricing_plan':'Тариф размещения','salary_from':'Оплата от, ₽','salary_to':'Оплата до, ₽','price_text':'Условия оплаты','schedule':'График / срок','contact_text':'Дополнительные контакты / способ связи','contact_name':'Имя для связи','contact_phone':'Телефон','location_details':'Район / адрес / ориентир','budget':'Бюджет заказчика','deadline':'Когда нужно выполнить','publish_contacts':'Разрешаю публиковать контакты в соцсетях','privacy_consent':'Согласен на обработку персональных данных','anonymous':'Опубликовать анонимно','publish_to_site':'Опубликовать на сайте','publish_now':'Передать в соцсети сразу после модерации','publish_at':'Дата и время публикации','platforms':'Социальные сети','partner_program':'Партнёрская программа','referral_link':'Реферальная ссылка'}
-        widgets={'category_ref':forms.TextInput(attrs={'list':'profession-suggestions','placeholder':'Например: водитель, сварщик, курьер, сантехник','autocomplete':'off'}),'description':forms.Textarea(attrs={'rows':5,'placeholder':'Опишите задачу: что нужно сделать, объём работ, материалы, особенности и желаемый результат'}),'publish_at':forms.DateTimeInput(attrs={'type':'datetime-local'}),'target_cities':forms.CheckboxSelectMultiple(), 'location_details':forms.TextInput(attrs={'placeholder':'Например: Индустриальный район, без точного адреса'}), 'budget':forms.TextInput(attrs={'placeholder':'Например: 5 000 ₽ или договорная'}), 'contact_phone':forms.TextInput(attrs={'placeholder':'+7 ...'}),}
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['target_cities'].queryset=City.objects.filter(is_active=True)
-        self.fields['target_cities'].required=False
-        self.fields['pricing_plan'].queryset=PricingPlan.objects.filter(is_active=True)
-        self.fields['pricing_plan'].required=False
+        model = Listing
+        fields = [
+            'kind', 'title', 'description', 'city', 'category_ref',
+            'salary_from', 'salary_to', 'price_text', 'schedule', 'budget',
+            'deadline', 'location_details', 'contact_name', 'contact_phone',
+            'contact_text', 'publish_contacts', 'privacy_consent', 'anonymous',
+        ]
+        labels = {
+            'kind': 'Что размещаете', 'title': 'Заголовок', 'description': 'Описание',
+            'city': 'Город', 'category_ref': 'Профессия или специальность',
+            'salary_from': 'Оплата от, ₽', 'salary_to': 'Оплата до, ₽',
+            'price_text': 'Условия оплаты', 'schedule': 'График / срок',
+            'contact_text': 'Дополнительные контакты / способ связи',
+            'contact_name': 'Имя для связи', 'contact_phone': 'Телефон',
+            'location_details': 'Район / ориентир', 'budget': 'Бюджет заказчика',
+            'deadline': 'Когда нужно выполнить',
+            'publish_contacts': 'Разрешаю публиковать контакты в соцсетях',
+            'privacy_consent': 'Согласен на обработку персональных данных',
+            'anonymous': 'Опубликовать анонимно',
+        }
+        widgets = {
+            'description': forms.Textarea(attrs={
+                'rows': 5,
+                'placeholder': 'Опишите задачу: что нужно сделать, объём работ, материалы и желаемый результат',
+            }),
+            'location_details': forms.TextInput(attrs={'placeholder': 'Например: Индустриальный район, без точного адреса'}),
+            'budget': forms.TextInput(attrs={'placeholder': 'Например: 5 000 ₽ или договорная'}),
+            'contact_phone': forms.TextInput(attrs={'placeholder': '+7 ...'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['kind'].choices = [
+            ('job', 'Вакансия'),
+            ('gig', 'Подработка или разовое задание'),
+            ('service', 'Услуги'),
+        ]
+
     def clean(self):
-        cleaned=super().clean()
-        profession=(cleaned.get('category_ref') or '').strip()
-        cleaned['profession_text']=profession
-        category=(Category.objects.filter(pk=int(profession),is_active=True,children__isnull=True).first() if profession.isdigit() else Category.objects.filter(name__iexact=profession,is_active=True,children__isnull=True).first()) if profession else None
-        cleaned['category_ref']=category
-        kind=cleaned.get('kind')
+        cleaned = super().clean()
+        profession = (cleaned.get('category_ref') or '').strip()
+        cleaned['profession_text'] = profession
+        category = (
+            Category.objects.filter(pk=int(profession), is_active=True, children__isnull=True).first()
+            if profession.isdigit()
+            else Category.objects.filter(name__iexact=profession, is_active=True, children__isnull=True).first()
+        ) if profession else None
+        cleaned['category_ref'] = category
+        kind = cleaned.get('kind')
         if not cleaned.get('privacy_consent'):
-            self.add_error('privacy_consent','Необходимо согласие на обработку персональных данных.')
+            self.add_error('privacy_consent', 'Необходимо согласие на обработку персональных данных.')
         if cleaned.get('publish_contacts') and not (cleaned.get('contact_phone') or cleaned.get('contact_text')):
-            self.add_error('contact_phone','Укажите телефон или дополнительные контакты, если хотите публиковать их в соцсетях.')
+            self.add_error('contact_phone', 'Укажите телефон или дополнительные контакты, если хотите публиковать их в соцсетях.')
         if category and kind and category.listing_kinds and kind not in category.listing_kinds:
-            self.add_error('category_ref','Эта специальность не подходит для выбранного типа объявления. Уточните формулировку.')
-        scope=cleaned.get('distribution_scope'); cities=cleaned.get('target_cities'); plan=cleaned.get('pricing_plan')
-        if scope=='selected' and not cities:
-            self.add_error('target_cities','Для размещения в выбранных городах укажите хотя бы один город.')
-        if scope in ('selected', 'all') and not plan:
-            self.add_error('pricing_plan','Для пакетного размещения выберите соответствующий тариф.')
-        if scope == 'one' and plan and plan.cities_included not in (0, 1):
-            self.add_error('pricing_plan','Для одного города выберите тариф на один город.')
-        if plan:
-            if scope=='all' and plan.cities_included != 0:
-                self.add_error('pricing_plan','Для всех городов выберите соответствующий пакет.')
-            if scope=='selected' and plan.cities_included and cities and cities.count()>plan.cities_included:
-                self.add_error('target_cities',f'Выбранный тариф включает не более {plan.cities_included} городов.')
-        partner = cleaned.get('partner_program'); referral = cleaned.get('referral_link')
-        if referral and partner and referral.partner_id != partner.id:
-            self.add_error('referral_link', 'Ссылка должна относиться к выбранной партнёрской программе.')
-        if cleaned.get('kind') == 'partner' and not (partner or referral):
-            self.add_error('referral_link', 'Для партнёрского объявления укажите партнёрскую программу или реферальную ссылку.')
+            self.add_error('category_ref', 'Эта специальность не подходит для выбранного типа объявления. Уточните формулировку.')
         return cleaned
 class CommentForm(forms.ModelForm):
     class Meta: model=Comment; fields=['body']; labels={'body':'Комментарий'}; widgets={'body':forms.Textarea(attrs={'rows':3,'placeholder':'Напишите сообщение...','maxlength':2000})}

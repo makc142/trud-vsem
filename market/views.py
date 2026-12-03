@@ -216,21 +216,31 @@ def employer_profile(request,user_id):
     })
 @login_required
 def create_listing(request):
-    active_city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
-    form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None,'kind':request.GET.get('kind',''),'category_ref':request.GET.get('profession','')})
-    if request.method=='POST' and form.is_valid():
-        obj=form.save(commit=False); obj.author=request.user; obj.platforms=form.cleaned_data.get('platforms', []);
-        obj.category=obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text','Другое')
-        paid_plan=bool(obj.pricing_plan_id and obj.pricing_plan.price>0)
-        obj.status='draft' if paid_plan else 'moderation'
-        obj.save(); form.save_m2m()
-        if paid_plan:
-            payment=Payment.objects.create(user=request.user,listing=obj,plan=obj.pricing_plan,amount=obj.pricing_plan.price,status='pending')
-            messages.info(request,'Объявление сохранено. Для платного тарифа сначала завершите оплату, затем объявление поступит на модерацию.')
-            return redirect('start_payment',payment_id=payment.pk)
-        messages.success(request,'Объявление отправлено на модерацию. После проверки оно появится на сайте и будет поставлено в очередь публикации.')
+    active_city = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
+    form = ListingForm(request.POST or None, initial={
+        'city': active_city.pk if active_city else None,
+        'kind': request.GET.get('kind', ''),
+        'category_ref': request.GET.get('profession', ''),
+    })
+    if request.method == 'POST' and form.is_valid():
+        obj = form.save(commit=False)
+        obj.author = request.user
+        obj.category = obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text', 'Другое')
+        # Distribution is deliberately automatic: the owner configures channels in the private admin.
+        obj.platforms = []
+        obj.distribution_scope = 'one'
+        obj.publish_to_site = True
+        obj.publish_now = True
+        obj.status = 'moderation'
+        obj.save()
+        form.save_m2m()
+        messages.success(request, 'Объявление отправлено на проверку. После одобрения оно появится на сайте и будет отправлено во все подключённые сообщества вашего города.')
         return redirect('dashboard')
-    return render(request,'market/form.html',{'form':form,'active_city':active_city,'profession_suggestions':Category.objects.filter(is_active=True,children__isnull=True).order_by('name')})
+    return render(request, 'market/form.html', {
+        'form': form,
+        'active_city': active_city,
+        'profession_suggestions': Category.objects.filter(is_active=True, children__isnull=True).exclude(parent__name='Партнёрские программы').order_by('name'),
+    })
 @login_required
 def dashboard(request):
     listings=Listing.objects.filter(author=request.user).order_by('-created_at')

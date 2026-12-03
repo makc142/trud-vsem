@@ -570,21 +570,24 @@ class PlatformSmokeTests(TestCase):
         self.assertIn('database_engine',response.json())
 
 
-    def test_paid_listing_is_saved_as_draft_and_creates_pending_payment(self):
-        plan=PricingPlan.objects.create(code='priority-test',title='Приоритетное размещение',price=399,cities_included=1)
+    def test_public_listing_form_hides_private_distribution_and_payment_settings(self):
+        plan = PricingPlan.objects.create(code='priority-test', title='Приоритетное размещение', price=399, cities_included=1)
         self.client.force_login(self.user)
-        response=self.client.post(reverse('create_listing'),{
-            'kind':'service','title':'Платное объявление','description':'Описание услуги',
-            'city':str(self.city.pk),'category_ref':'Нестандартная услуга',
-            'distribution_scope':'one','pricing_plan':str(plan.pk),'privacy_consent':'on',
+        response = self.client.get(reverse('create_listing'))
+        self.assertEqual(response.status_code, 200)
+        for private_field in ['pricing_plan', 'platforms', 'distribution_scope', 'partner_program', 'referral_link']:
+            self.assertNotContains(response, f'name="{private_field}"')
+        response = self.client.post(reverse('create_listing'), {
+            'kind': 'service', 'title': 'Обычное объявление', 'description': 'Описание услуги',
+            'city': str(self.city.pk), 'category_ref': 'Нестандартная услуга',
+            'pricing_plan': str(plan.pk), 'privacy_consent': 'on',
         })
-        self.assertEqual(response.status_code,302)
-        listing=Listing.objects.get(title='Платное объявление')
-        self.assertEqual(listing.status,'draft')
-        payment=Payment.objects.get(listing=listing,user=self.user)
-        self.assertEqual(payment.amount,399)
-        self.assertEqual(payment.status,'pending')
-        self.assertEqual(response.url,reverse('start_payment',args=[payment.pk]))
+        self.assertEqual(response.status_code, 302)
+        listing = Listing.objects.get(title='Обычное объявление')
+        self.assertEqual(listing.status, 'moderation')
+        self.assertTrue(listing.publish_now)
+        self.assertEqual(listing.platforms, [])
+        self.assertFalse(Payment.objects.filter(listing=listing).exists())
 
     def test_start_payment_uses_checkout_redirect_and_keeps_payment_private(self):
         plan=PricingPlan.objects.create(code='checkout-test',title='Тариф',price=199,cities_included=1)
