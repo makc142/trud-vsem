@@ -65,17 +65,21 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Use SQLite locally by default. On Render, set DATABASE_URL to a PostgreSQL URL.
+# SQLite is convenient for local development only. Production must provide PostgreSQL via DATABASE_URL.
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
+        conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "600")),
     )
 }
 
-# Apply SSL only to PostgreSQL. SQLite does not understand the sslmode option.
+# PostgreSQL SSL policy is configurable because Russian hosting providers differ.
+# Keep "require" on Render; use "disable" only for a trusted private Docker network
+# or the provider's documented connection mode.
 if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
-    DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
+    sslmode = os.getenv("DATABASE_SSLMODE", "require").strip()
+    if sslmode:
+        DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = sslmode
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -97,8 +101,10 @@ TIME_ZONE = "Europe/Moscow"
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = os.getenv("STATIC_URL", "/static/")
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = os.getenv("MEDIA_URL", "/media/")
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
 STORAGES = {
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
@@ -123,7 +129,21 @@ AXES_RESET_ON_SUCCESS = True
 AXES_ENABLE_ACCESS_FAILURE_LOG = True
 LOGOUT_REDIRECT_URL = "home"
 
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Console backend keeps development self-contained. Configure SMTP through environment
+# variables on whichever hosting provider is used; no provider-specific mail service.
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend" if os.getenv("EMAIL_HOST") else
+    "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Труд всем <noreply@trud-vsem.pro>")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
@@ -143,7 +163,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
 
 
-# Send Django server exceptions to Render logs for diagnosis.
+# Write application logs to stdout/stderr so any Docker host can collect them.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

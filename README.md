@@ -35,13 +35,12 @@
 
 ## Локальный запуск
 
-Нужен Python 3.12+.
+Нужен Python 3.12+ и PostgreSQL для проверки production-конфигурации. Для быстрой локальной разработки допускается SQLite.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python manage.py makemigrations market
 python manage.py migrate
 python manage.py seed_cities
 python manage.py seed_categories
@@ -50,25 +49,35 @@ python manage.py test
 python manage.py runserver
 ```
 
-Сайт: `http://127.0.0.1:8000/`  
-Админка: `http://127.0.0.1:8000/admin/`  
-Проверка: `http://127.0.0.1:8000/health/`
+## Переносимый запуск на российском хостинге
 
-## Развёртывание через Docker / Render
+Проект не зависит от Render API или его SDK. Основа развёртывания — Docker, Django, Gunicorn и PostgreSQL. Для российского VPS/облачного сервера подготовлен `compose.yaml`:
 
-Docker собирает образ и статику. При старте контейнера выполняются миграции, загрузка стартовых городов/категорий/тарифов и создание администратора из переменных окружения.
+1. Установить Docker Engine и Docker Compose на сервере.
+2. Скопировать репозиторий, создать локальный файл `.env` на основе `.env.example`; не загружать его в Git.
+3. Установить уникальные `SECRET_KEY`, `POSTGRES_PASSWORD` и пароль администратора. Указать реальные домены в `ALLOWED_HOSTS` и `CSRF_TRUSTED_ORIGINS`.
+4. Проверить у хостера правила PostgreSQL, доступность SMTP и требования к SSL. Для внутренней Docker-сети compose использует `DATABASE_SSLMODE=disable`; для внешней БД режим задаётся отдельно.
+5. Запустить `docker compose up -d --build`, затем проверить `https://trud-vsem.pro/health/`.
+6. Настроить Nginx/Caddy перед контейнером, TLS-сертификат, автоматическое продление сертификата и firewall. Порт приложения привязан только к localhost; порт БД наружу не публикуется.
 
-Нужны переменные:
+Compose сохраняет PostgreSQL и пользовательские медиафайлы в отдельных Docker volumes. Статика собирается в образ и раздаётся WhiteNoise. Перед публичным запуском нужно настроить регулярные резервные копии PostgreSQL и media volume, хранить копии вне сервера и периодически проверять восстановление.
 
-- `SECRET_KEY` — уникальный секрет Django.
-- `DATABASE_URL` — PostgreSQL URL.
-- `ALLOWED_HOSTS` — домены через запятую, включая домен Render и `trud-vsem.pro,www.trud-vsem.pro`.
-- `CSRF_TRUSTED_ORIGINS` — HTTPS origins через запятую.
-- `SITE_URL=https://trud-vsem.pro`.\n- `YOOKASSA_SHOP_ID` и `YOOKASSA_SECRET_KEY` — ключи магазина YooKassa, если включается оплата.\n- `VK_ACCESS_TOKEN` и `TELEGRAM_BOT_TOKEN` — токены подключаемых каналов.
-- `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`.
+### План миграции с Render на российский хостинг
 
-Не загружайте `.env`, пароли, API-токены или секретные ключи в GitHub. Используйте Environment / Secret Files хостинга.
+- Зафиксировать версию приложения и остановить приём изменений на время финального переключения.
+- Сделать полный дамп PostgreSQL и экспорт каталога media (если он используется).
+- Развернуть ту же версию приложения и совместимую версию PostgreSQL на российском сервере.
+- Восстановить базу и media, проверить миграции Django, `/health/`, регистрацию, вход, объявления, отклики, переписки, админку и SEO-страницы.
+- Переключить DNS домена только после успешной проверки; заранее снизить TTL. Старый сервер оставить доступным для отката до подтверждения стабильной работы.
+- Проверить вебхуки YooKassa и URL социальных интеграций после смены домена/сервера.
 
-## Проверки
+**Важно:** сейчас Render Free использует SQLite, если ему не задан `DATABASE_URL`. SQLite в контейнере не является надёжным хранилищем. До миграции нельзя считать текущую базу пригодной для переноса без проверки и отдельного экспорта. Перенос пользователей и объявлений будет возможен только после того, как будет точно установлено, где фактически хранятся текущие данные.
 
-В проект добавлены Django smoke tests (`python manage.py test`) для health endpoint, нормализации хештегов, иерархии рубрик, текста поста, идемпотентности очереди и выхода из аккаунта. Их нужно запустить после установки зависимостей. Тесты запускаются на каждом Render build до публикации новой версии. Отдельно нужны ручные проверки на реальных устройствах и тестовые платежи после подключения ключей.
+### Переменные окружения
+
+- `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`.
+- `DATABASE_URL`, `DATABASE_SSLMODE`, `DB_CONN_MAX_AGE`.
+- `SITE_URL`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL`.
+- Интеграции `YOOKASSA_*`, `VK_ACCESS_TOKEN`, `TELEGRAM_BOT_TOKEN` — только после подключения соответствующих сервисов.
+
+Не загружайте `.env`, пароли, API-токены или секретные ключи в GitHub.
