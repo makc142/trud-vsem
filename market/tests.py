@@ -4,6 +4,8 @@ from django.urls import reverse
 from django.core.management import call_command
 from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
+from market.management.commands.publish_social_queue import send_publication
+from unittest.mock import patch
 
 
 class PlatformSmokeTests(TestCase):
@@ -180,6 +182,22 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.context['page_obj'].paginator.count, 22)
         self.assertIn('city=perm', response.context['query_string'])
         self.assertIn('kind=job', response.context['query_string'])
+
+    @patch('market.management.commands.publish_social_queue._post_json')
+    def test_telegram_publication_uses_channel_token_and_records_message(self, post_json):
+        channel = SocialChannel.objects.create(city=self.city, platform='telegram', name='Пермь', external_id='@perm_jobs', credential_env_key='TEST_TELEGRAM_TOKEN', is_active=True)
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {'TEST_TELEGRAM_TOKEN': 'test-token'}):
+            post_json.return_value = {'ok': True, 'result': {'message_id': 123}}
+            self.assertEqual(send_publication(publication), '123')
+        post_json.assert_called_once()
+        self.assertIn('sendMessage', post_json.call_args.args[0])
+
+    def test_social_publication_waits_when_token_is_not_configured(self):
+        channel = SocialChannel.objects.create(city=self.city, platform='telegram', name='Пермь', external_id='@perm_jobs', credential_env_key='MISSING_TEST_TOKEN', is_active=True)
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {}, clear=True):
+            self.assertIsNone(send_publication(publication))
 
     def test_logout_requires_post(self):
         client = Client()
