@@ -83,6 +83,31 @@ class PlatformSmokeTests(TestCase):
         self.assertRedirects(response, reverse('dashboard'))
         self.assertTrue('_auth_user_id' in self.client.session)
 
+
+    def test_registration_rejects_duplicate_email_case_insensitively(self):
+        User.objects.create_user(username='existing_email', email='taken@example.com', password='StrongPass123!')
+        response = self.client.post('/register/', {
+            'username': 'another_user',
+            'email': 'TAKEN@example.com',
+            'first_name': 'Another',
+            'last_name': 'User',
+            'password': 'StrongPass123!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='another_user').exists())
+        self.assertContains(response, 'уже зарегистрирован')
+
+    def test_registration_rejects_common_password(self):
+        response = self.client.post('/register/', {
+            'username': 'weak_password_user',
+            'email': 'weak@example.com',
+            'first_name': 'Weak',
+            'last_name': 'User',
+            'password': 'password123',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='weak_password_user').exists())
+
     def test_listing_submission_enters_moderation(self):
         self.client.force_login(self.user)
         response = self.client.post('/create/', {

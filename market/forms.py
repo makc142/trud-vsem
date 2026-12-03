@@ -1,11 +1,29 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.models import User
 from django.urls import reverse_lazy
 from .models import Listing,Comment,Category,City,PricingPlan,Application,CandidateProfile,ListingReport
 class RegisterForm(forms.ModelForm):
     password=forms.CharField(widget=forms.PasswordInput,min_length=8,label='Пароль')
+    email=forms.EmailField(required=True,label='Электронная почта')
     class Meta:
         model=User; fields=['username','email','first_name','last_name']; labels={'username':'Логин','email':'Электронная почта','first_name':'Имя','last_name':'Фамилия'}
+    def clean_email(self):
+        email=self.cleaned_data['email'].strip().lower()
+        if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError('Аккаунт с такой электронной почтой уже зарегистрирован.')
+        return email
+    def clean(self):
+        cleaned=super().clean()
+        password=cleaned.get('password')
+        if password:
+            candidate=User(username=cleaned.get('username',''),email=cleaned.get('email',''),first_name=cleaned.get('first_name',''),last_name=cleaned.get('last_name',''))
+            try:
+                validate_password(password,user=candidate)
+            except ValidationError as error:
+                self.add_error('password',error)
+        return cleaned
     def save(self,commit=True):
         u=super().save(commit=False); u.set_password(self.cleaned_data['password']);
         if commit: u.save()
