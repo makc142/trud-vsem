@@ -231,3 +231,16 @@ class Review(models.Model):
         verbose_name_plural='Отзывы'
     def __str__(self):
         return f'Отзыв {self.rating}/5: {self.reviewer} → {self.reviewee}'
+
+
+class Favorite(models.Model):
+    user=models.ForeignKey(User,on_delete=models.CASCADE,related_name='favorites')
+    listing=models.ForeignKey(Listing,on_delete=models.CASCADE,related_name='favorites')
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=('-created_at',)
+        constraints=[models.UniqueConstraint(fields=('user','listing'),name='unique_user_favorite_listing')]
+        verbose_name='Избранное объявление'
+        verbose_name_plural='Избранные объявления'
+    def __str__(self):
+        return f'{self.user} ♥ {self.listing}'
