@@ -238,3 +238,12 @@
  .tv-social-icon{width:31px;height:31px}
  .tv-social-icon svg{width:19px;height:19px}
 }
+
+/* Dense catalogue filter grid — prevent long controls from overlapping */
+.pagehero .searchbox{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:100%;align-items:center}
+.pagehero .searchbox input,.pagehero .searchbox select{width:100%;min-width:0;max-width:100%;height:44px;padding:10px 12px;border:1px solid #e6ece7;border-radius:9px;font-size:12px}
+.pagehero .searchbox input:focus,.pagehero .searchbox select:focus{outline:0;border-color:#76ae88;box-shadow:0 0 0 3px #176b4b12}
+.pagehero .searchbox button{grid-column:1/-1;justify-self:start;min-width:150px}
+.tv-catalog-accordion{align-items:start}
+@media(max-width:850px){.pagehero .searchbox{grid-template-columns:repeat(2,minmax(0,1fr))}.pagehero .searchbox button{grid-column:1/-1;width:100%}}
+@media(max-width:560px){.pagehero .searchbox{grid-template-columns:minmax(0,1fr)}.pagehero .searchbox button{width:100%}}
