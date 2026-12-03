@@ -382,3 +382,39 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get(reverse('candidate_directory')+'?q=электрик')
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'candidate')
+
+
+    def test_ip_geolocation_selects_matching_russian_city(self):
+        with patch('market.middleware.requests.get') as geo:
+            geo.return_value.status_code=200
+            geo.return_value.json.return_value={'country_code':'RU','city':'Perm'}
+            response=self.client.get('/',REMOTE_ADDR='8.8.8.8')
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(self.client.session.get('active_city_slug'),self.city.slug)
+        self.assertTrue(self.client.session.get('_region_auto_detected'))
+        geo.assert_called_once()
+
+    def test_ip_geolocation_does_not_override_manual_city(self):
+        kazan=City.objects.create(name='Казань',region='Республика Татарстан',slug='kazan')
+        session=self.client.session
+        session['active_city_slug']=kazan.slug
+        session['_region_selected_manually']=True
+        session.save()
+        with patch('market.middleware.requests.get') as geo:
+            self.client.get('/',REMOTE_ADDR='8.8.8.8')
+        self.assertEqual(self.client.session.get('active_city_slug'),kazan.slug)
+        geo.assert_not_called()
+
+    def test_ip_geolocation_ignores_non_russian_visitors(self):
+        with patch('market.middleware.requests.get') as geo:
+            geo.return_value.status_code=200
+            geo.return_value.json.return_value={'country_code':'NL','city':'Amsterdam'}
+            response=self.client.get('/',REMOTE_ADDR='8.8.8.8')
+        self.assertEqual(response.status_code,200)
+        self.assertNotIn('active_city_slug',self.client.session)
+
+    def test_profession_suggestions_search_categories_and_existing_listings(self):
+        Listing.objects.create(author=self.user,kind='service',title='Нужен помощник',description='Работа',city=self.city,category='Уборщик территории',status='published')
+        response=self.client.get(reverse('profession_suggestions')+'?q=Уборщик')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('Уборщик территории',response.json()['results'])
