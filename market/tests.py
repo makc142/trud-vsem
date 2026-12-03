@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from unittest.mock import patch
@@ -475,3 +475,56 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Сообщения в кабинете')
         self.assertEqual(response.context['unread_message_count'],1)
+
+
+    def test_only_completed_application_participants_can_leave_reviews(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Работа с отзывом',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='review_candidate',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate,status='accepted')
+        self.client.force_login(candidate)
+        response=self.client.get(reverse('submit_review',args=[application.pk]))
+        self.assertEqual(response.status_code,404)
+        self.client.force_login(self.user)
+        self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'completed'})
+        application.refresh_from_db()
+        self.assertEqual(application.status,'completed')
+        self.client.force_login(candidate)
+        response=self.client.post(reverse('submit_review',args=[application.pk]),{'rating':'5','body':'Всё прошло отлично'})
+        self.assertRedirects(response,reverse('application_conversation',args=[application.pk]))
+        review=Review.objects.get(application=application,reviewer=candidate)
+        self.assertEqual(review.reviewee,self.user)
+        self.assertEqual(review.rating,5)
+        self.assertFalse(review.is_published)
+
+    def test_review_is_unique_per_application_and_requires_participant(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Проверка отзывов',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='review_owner',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate,status='completed')
+        stranger=User.objects.create_user(username='review_stranger',password='StrongPass123!')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse('submit_review',args=[application.pk])).status_code,404)
+        self.client.force_login(candidate)
+        self.client.post(reverse('submit_review',args=[application.pk]),{'rating':'4','body':'Хорошо'})
+        self.client.post(reverse('submit_review',args=[application.pk]),{'rating':'3','body':'Второй отзыв'})
+        self.assertEqual(Review.objects.filter(application=application,reviewer=candidate).count(),1)
+
+    def test_public_profile_shows_only_moderated_reviews(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Публичная оценка',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='review_writer',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate,status='completed')
+        Review.objects.create(application=application,reviewer=candidate,reviewee=self.user,rating=5,body='Отличный работодатель')
+        response=self.client.get(reverse('employer_profile',args=[self.user.pk]))
+        self.assertNotContains(response,'Отличный работодатель')
+        Review.objects.filter(application=application).update(is_published=True)
+        response=self.client.get(reverse('employer_profile',args=[self.user.pk]))
+        self.assertContains(response,'Отличный работодатель')
+        self.assertEqual(response.context['average_rating'],5.0)
+
+    def test_application_cannot_be_completed_before_acceptance(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Проверка переходов',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='transition_candidate',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate,status='new')
+        self.client.force_login(self.user)
+        self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'completed'})
+        application.refresh_from_db()
+        self.assertEqual(application.status,'new')
