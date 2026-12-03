@@ -1,6 +1,9 @@
 from django.contrib import admin
+from django.db.models import Q
+from django.utils import timezone
 from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, ReferralClick
 from .distribution import queue_social_publications
+from .management.commands.publish_social_queue import send_publication
 admin.site.site_header='Труд всем · Управление платформой'
 admin.site.site_title='Труд всем'
 admin.site.index_title='Панель управления'
@@ -25,17 +28,38 @@ class ListingAdmin(admin.ModelAdmin):
     search_fields=('title','description','contact_name','contact_phone')
     filter_horizontal=('target_cities',)
     actions=['approve_listings','reject_listings']
-    @admin.action(description='Одобрить и опубликовать на сайте')
+    @admin.action(description='Одобрить объявления и отправить готовые посты')
     def approve_listings(self, request, queryset):
-        count = 0
-        skipped = 0
+        queued = sent = failed = waiting = skipped = 0
+        approved = 0
         for listing in queryset:
             if listing.pricing_plan_id and listing.pricing_plan.price > 0 and not Payment.objects.filter(listing=listing,status='succeeded').exists():
                 listing.status = 'draft'; listing.save(update_fields=['status']); skipped += 1
                 continue
             listing.status = 'published'; listing.save(update_fields=['status'])
-            count += queue_social_publications(listing)
-        self.message_user(request, f'Опубликовано: {count}; не допущено без подтверждённой оплаты: {skipped}; задач соцпубликации: {count}.')
+            approved += 1
+            queued += queue_social_publications(listing)
+            due = Publication.objects.filter(listing=listing,status='queued').filter(
+                Q(scheduled_for__isnull=True) | Q(scheduled_for__lte=timezone.now())
+            ).select_related('channel','listing')
+            for publication in due:
+                try:
+                    external_id = send_publication(publication)
+                    if external_id is None:
+                        waiting += 1
+                        continue
+                    publication.status='sent'
+                    publication.external_post_id=external_id
+                    publication.published_at=timezone.now()
+                    publication.error=''
+                    publication.save(update_fields=['status','external_post_id','published_at','error'])
+                    sent += 1
+                except Exception as exc:
+                    publication.status='failed'
+                    publication.error=str(exc)[:2000]
+                    publication.save(update_fields=['status','error'])
+                    failed += 1
+        self.message_user(request, f'Одобрено объявлений: {approved}; в очереди создано: {queued}; отправлено сейчас: {sent}; ожидают токены: {waiting}; ошибок отправки: {failed}; не допущено без оплаты: {skipped}.')
     @admin.action(description='Отклонить объявления')
     def reject_listings(self, request, queryset): queryset.update(status='rejected')
 @admin.register(Publication)
@@ -46,8 +70,28 @@ class PublicationAdmin(admin.ModelAdmin):
     actions=['retry_failed']
     @admin.action(description='Повторить отправку выбранных публикаций с ошибкой')
     def retry_failed(self, request, queryset):
-        count = queryset.filter(status='failed').update(status='queued', error='')
-        self.message_user(request, f'Возвращено в очередь: {count}.')
+        sent = failed = waiting = 0
+        rows=queryset.filter(status='failed').select_related('channel','listing')
+        for publication in rows:
+            publication.status='queued'; publication.error=''
+            publication.save(update_fields=['status','error'])
+            if publication.scheduled_for and publication.scheduled_for>timezone.now():
+                waiting += 1
+                continue
+            try:
+                external_id=send_publication(publication)
+                if external_id is None:
+                    waiting += 1
+                    continue
+                publication.status='sent'; publication.external_post_id=external_id
+                publication.published_at=timezone.now()
+                publication.save(update_fields=['status','external_post_id','published_at','error'])
+                sent += 1
+            except Exception as exc:
+                publication.status='failed'; publication.error=str(exc)[:2000]
+                publication.save(update_fields=['status','error'])
+                failed += 1
+        self.message_user(request, f'Отправлено повторно: {sent}; ожидают настройки/времени: {waiting}; ошибок: {failed}.')
 @admin.register(ReferralClick)
 class ReferralClickAdmin(admin.ModelAdmin): list_display=('referral_link','city','source','created_at'); list_filter=('source','city','referral_link__partner')
 @admin.register(Application)
