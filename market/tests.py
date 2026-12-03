@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from unittest.mock import patch
@@ -536,3 +536,59 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.json()['database'],'ok')
         self.assertIn('persistent_database',response.json())
         self.assertIn('database_engine',response.json())
+
+
+    def test_paid_listing_is_saved_as_draft_and_creates_pending_payment(self):
+        plan=PricingPlan.objects.create(code='priority-test',title='Приоритетное размещение',price=399,cities_included=1)
+        self.client.force_login(self.user)
+        response=self.client.post(reverse('create_listing'),{
+            'kind':'service','title':'Платное объявление','description':'Описание услуги',
+            'city':str(self.city.pk),'category_ref':'Нестандартная услуга',
+            'distribution_scope':'one','pricing_plan':str(plan.pk),'privacy_consent':'on',
+        })
+        self.assertEqual(response.status_code,302)
+        listing=Listing.objects.get(title='Платное объявление')
+        self.assertEqual(listing.status,'draft')
+        payment=Payment.objects.get(listing=listing,user=self.user)
+        self.assertEqual(payment.amount,399)
+        self.assertEqual(payment.status,'pending')
+        self.assertEqual(response.url,reverse('start_payment',args=[payment.pk]))
+
+    def test_start_payment_uses_checkout_redirect_and_keeps_payment_private(self):
+        plan=PricingPlan.objects.create(code='checkout-test',title='Тариф',price=199,cities_included=1)
+        payment=Payment.objects.create(user=self.user,listing=self.listing,plan=plan,amount=199)
+        self.client.force_login(self.user)
+        with patch('market.views.create_checkout',return_value='https://pay.example/redirect'):
+            response=self.client.get(reverse('start_payment',args=[payment.pk]))
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(response.url,'https://pay.example/redirect')
+        other=User.objects.create_user(username='payment_other',password='StrongPass123!')
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse('payment_status',args=[payment.pk])).status_code,404)
+
+    def test_payment_page_explains_missing_yookassa_credentials(self):
+        plan=PricingPlan.objects.create(code='not-configured',title='Тариф',price=149,cities_included=1)
+        payment=Payment.objects.create(user=self.user,listing=self.listing,plan=plan,amount=149)
+        self.client.force_login(self.user)
+        with patch('market.views.create_checkout',side_effect=PaymentGatewayNotConfigured('Платёжный шлюз ещё не подключён.')):
+            response=self.client.get(reverse('start_payment',args=[payment.pk]))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'YOOKASSA_SHOP_ID')
+
+    def test_yookassa_webhook_verifies_payment_before_publishing_listing(self):
+        plan=PricingPlan.objects.create(code='webhook-test',title='Тариф',price=299,cities_included=1)
+        listing=Listing.objects.create(author=self.user,kind='service',title='Ожидает оплату',description='Описание',city=self.city,pricing_plan=plan,status='draft')
+        payment=Payment.objects.create(user=self.user,listing=listing,plan=plan,amount=299,provider_id='yoo-test-123')
+        payload={'event':'payment.succeeded','object':{'id':'yoo-test-123','status':'succeeded'}}
+        with patch('market.views.verify_payment',return_value='succeeded'):
+            response=self.client.post(reverse('yookassa_webhook'),data=json.dumps(payload),content_type='application/json')
+        self.assertEqual(response.status_code,200)
+        payment.refresh_from_db()
+        listing.refresh_from_db()
+        self.assertEqual(payment.status,'succeeded')
+        self.assertEqual(listing.status,'moderation')
+
+    def test_yookassa_webhook_rejects_unknown_payment(self):
+        payload={'event':'payment.succeeded','object':{'id':'missing-payment'}}
+        response=self.client.post(reverse('yookassa_webhook'),data=json.dumps(payload),content_type='application/json')
+        self.assertEqual(response.status_code,404)
