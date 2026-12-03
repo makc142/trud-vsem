@@ -24,6 +24,31 @@ class PlatformSmokeTests(TestCase):
         self.user = User.objects.create_user(username='tester', password='StrongPass123!')
         self.listing = Listing.objects.create(author=self.user, kind='service', title='Устранить протечку', description='Течёт труба', city=self.city, category='Устранение протечек', category_ref=self.leaf, status='published', publish_now=True)
 
+    def test_homepage_hides_city_directory_and_partner_promotion(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Партнёрские программы')
+        self.assertNotContains(response, 'Продвижение')
+
+    def test_admin_metrics_are_staff_only_and_show_platform_counts(self):
+        response = self.client.get('/admin/metrics/')
+        self.assertEqual(response.status_code, 302)
+        staff = User.objects.create_user(username='metrics_admin', password='StrongPass123!', is_staff=True)
+        self.client.force_login(staff)
+        response = self.client.get('/admin/metrics/')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Объявления')
+        self.assertContains(response, 'Отклики')
+        self.assertContains(response, 'Публикации в сообществах')
+        self.assertEqual(response.context['listings_total'], 1)
+        self.assertEqual(response.context['listings_published'], 1)
+
+    def test_seed_categories_adds_expanded_service_roots(self):
+        call_command('seed_categories')
+        self.assertTrue(Category.objects.filter(name='Автоуслуги', parent__isnull=True).exists())
+        self.assertTrue(Category.objects.filter(name='Репетиторы и обучение', parent__isnull=True).exists())
+        self.assertTrue(Category.objects.filter(name='Работа на производстве и в торговле', parent__isnull=True).exists())
+
     def test_category_seed_command_completes(self):
         call_command('seed_categories')
         self.assertTrue(Category.objects.filter(parent__isnull=True, is_active=True).exists())
@@ -45,7 +70,7 @@ class PlatformSmokeTests(TestCase):
         City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Абакан')
+        self.assertNotContains(response, 'citypill')
 
     def test_cyrillic_city_route_resolves_and_renders(self):
         city = City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
@@ -55,7 +80,7 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(self.client.session.get('active_city_slug'), city.slug)
 
     def test_catalog_and_key_public_pages_render(self):
-        for path in ['/catalog/', '/pricing/', '/legal/terms/', '/legal/privacy/']:
+        for path in ['/catalog/', '/legal/terms/', '/legal/privacy/']:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
@@ -654,22 +679,23 @@ class PlatformSmokeTests(TestCase):
                 send_publication(publication)
 
 
-    def test_admin_approval_sends_due_social_posts_immediately(self):
-        channel=SocialChannel.objects.create(city=self.city,platform='vk',name='VK Пермь',external_id='12345',credential_env_key='VK_ACCESS_TOKEN',is_active=True)
-        listing=Listing.objects.create(author=self.user,kind='service',title='Пост после модерации',description='Описание',city=self.city,category='Мастер',status='moderation',publish_now=True)
-        request=RequestFactory().post('/admin/')
+    def test_admin_approval_sends_to_all_connected_city_channels(self):
+        vk = SocialChannel.objects.create(city=self.city, platform='vk', name='VK Пермь', external_id='12345', credential_env_key='VK_ACCESS_TOKEN', is_active=True)
+        telegram = SocialChannel.objects.create(city=self.city, platform='telegram', name='Telegram Пермь', external_id='@perm_jobs', credential_env_key='TELEGRAM_BOT_TOKEN', is_active=True)
+        listing = Listing.objects.create(author=self.user, kind='service', title='Пост после модерации', description='Описание', city=self.city, category='Мастер', status='moderation', publish_now=True, platforms=[])
+        request = RequestFactory().post('/admin/')
         SessionMiddleware(lambda req: None).process_request(request)
         request.session.save()
         MessageMiddleware(lambda req: None).process_request(request)
-        request.user=self.user
-        model_admin=ListingAdmin(Listing,AdminSite())
-        with patch('market.admin.send_publication',return_value='vk-post-555'):
-            model_admin.approve_listings(request,Listing.objects.filter(pk=listing.pk))
+        request.user = self.user
+        model_admin = ListingAdmin(Listing, AdminSite())
+        with patch('market.admin.send_publication', side_effect=['vk-post-555', 'tg-message-777']):
+            model_admin.approve_listings(request, Listing.objects.filter(pk=listing.pk))
         listing.refresh_from_db()
-        publication=Publication.objects.get(listing=listing,channel=channel)
-        self.assertEqual(listing.status,'published')
-        self.assertEqual(publication.status,'sent')
-        self.assertEqual(publication.external_post_id,'vk-post-555')
+        self.assertEqual(listing.status, 'published')
+        self.assertEqual(Publication.objects.filter(listing=listing, status='sent').count(), 2)
+        self.assertEqual(Publication.objects.get(listing=listing, channel=vk).external_post_id, 'vk-post-555')
+        self.assertEqual(Publication.objects.get(listing=listing, channel=telegram).external_post_id, 'tg-message-777')
 
     def test_admin_cannot_publish_paid_listing_without_successful_payment(self):
         plan=PricingPlan.objects.create(code='admin-paid-guard',title='Платный тариф',price=500,cities_included=1)
