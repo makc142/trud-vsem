@@ -137,6 +137,21 @@ def apply_to_listing(request,pk):
         messages.error(request,'Проверьте текст отклика и попробуйте ещё раз.')
     return redirect('listing_detail',pk=pk)
 
+@login_required
+def update_application_status(request, application_id):
+    application=get_object_or_404(Application,pk=application_id,listing__author=request.user)
+    if request.method!='POST':
+        return redirect('dashboard')
+    new_status=request.POST.get('status','')
+    allowed={value for value,label in Application.STATUS}
+    if new_status not in allowed:
+        messages.error(request,'Недопустимый статус отклика.')
+    else:
+        application.status=new_status
+        application.save(update_fields=['status','updated_at'])
+        messages.success(request,'Статус отклика обновлён.')
+    return redirect('dashboard')
+
 def employer_profile(request,user_id):
     employer=get_object_or_404(User,pk=user_id,is_active=True)
     listings=Listing.objects.filter(author=employer,status='published',anonymous=False).select_related('city','category_ref').order_by('-created_at')
