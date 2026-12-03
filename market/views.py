@@ -66,6 +66,7 @@ def catalog(request):
     return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
+    request.session['active_city_slug'] = city.slug
     listings=_city_listings(Listing.objects.filter(status='published').select_related('city'),city).order_by('-created_at')
     banners=BannerAd.objects.filter(is_active=True,placement='city')
     return render(request,'market/city.html',{'city':city,'listings':listings,'banners':banners})
