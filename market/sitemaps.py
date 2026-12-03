@@ -12,7 +12,7 @@ class StaticSitemap(Sitemap):
     priority=0.8
 
     def items(self):
-        return ['home','catalog','pricing','candidate_directory']
+        return ['home','catalog','candidate_directory']
 
     def location(self,item):
         return reverse(item)
@@ -34,7 +34,7 @@ class CategorySitemap(Sitemap):
     priority=0.6
 
     def items(self):
-        return Category.objects.filter(is_active=True).order_by('slug')
+        return Category.objects.filter(is_active=True).exclude(name='Партнёрские программы').exclude(parent__name='Партнёрские программы').exclude(parent__parent__name='Партнёрские программы').order_by('slug')
 
     def location(self,item):
         return reverse('category',kwargs={'slug':item.slug})
@@ -45,7 +45,7 @@ class ListingSitemap(Sitemap):
     priority=0.7
 
     def items(self):
-        return Listing.objects.filter(status='published').select_related('city').order_by('-updated_at','pk')
+        return Listing.objects.filter(status='published').exclude(kind='partner').select_related('city').order_by('-updated_at','pk')
 
     def lastmod(self,item):
         return item.updated_at
@@ -73,7 +73,7 @@ class EmployerSitemap(Sitemap):
     priority=0.5
 
     def items(self):
-        user_ids=Listing.objects.filter(status='published').values_list('author_id',flat=True).distinct()
+        user_ids=Listing.objects.filter(status='published').exclude(kind='partner').values_list('author_id',flat=True).distinct()
         return User.objects.filter(is_active=True,id__in=user_ids).order_by('pk')
 
     def location(self,item):

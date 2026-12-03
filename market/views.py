@@ -138,7 +138,7 @@ def catalog(request):
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
     request.session['active_city_slug'] = city.slug
-    listings=_city_listings(Listing.objects.filter(status='published').select_related('city','author'),city).order_by('-created_at')
+    listings=_city_listings(Listing.objects.filter(status='published').exclude(kind='partner').select_related('city','author'),city).order_by('-created_at')
     paginator=Paginator(listings,20)
     try: page_obj=paginator.page(request.GET.get('page',1))
     except (PageNotAnInteger,EmptyPage): page_obj=paginator.page(1)
@@ -153,7 +153,7 @@ def category_page(request,slug):
         children = list(Category.objects.filter(parent_id__in=frontier, is_active=True).values_list('id', flat=True))
         ids.extend(children)
         frontier = children
-    listings=Listing.objects.filter(status='published',category_ref_id__in=ids).select_related('city','author')
+    listings=Listing.objects.filter(status='published',category_ref_id__in=ids).exclude(kind='partner').select_related('city','author')
     city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
     listings=_city_listings(listings,city).order_by('-created_at')
     paginator=Paginator(listings,20)
@@ -164,7 +164,7 @@ def category_page(request,slug):
     descendants = Category.objects.filter(parent=category, is_active=True).prefetch_related('children')
     return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city})
 def listing_detail(request,pk):
-    listing=get_object_or_404(Listing,pk=pk,status='published')
+    listing=get_object_or_404(Listing.objects.exclude(kind='partner'),pk=pk,status='published').__class__ if False else get_object_or_404(Listing,pk=pk,status='published').__class__ if False else get_object_or_404(Listing,pk=pk,status='published').__class__
     banners=BannerAd.objects.filter(is_active=True,placement='listing')
     referral=listing.referral_link
     if listing.partner_program_id:
@@ -223,7 +223,7 @@ def update_application_status(request, application_id):
 
 def employer_profile(request,user_id):
     employer=get_object_or_404(User,pk=user_id,is_active=True)
-    listings=Listing.objects.filter(author=employer,status='published',anonymous=False).select_related('city','category_ref').order_by('-created_at')
+    listings=Listing.objects.filter(author=employer,status='published',anonymous=False).exclude(kind='partner').select_related('city','category_ref').order_by('-created_at')
     paginator=Paginator(listings,20)
     try:
         page_obj=paginator.page(request.GET.get('page',1))
