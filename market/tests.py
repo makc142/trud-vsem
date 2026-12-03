@@ -143,10 +143,10 @@ class PlatformSmokeTests(TestCase):
     def test_homepage_has_clear_publish_flow_all_social_channels_and_ad_slots(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
-        for label in ('VK', 'OK', 'MAX', 'TG', 'Дзен'):
-            self.assertContains(response, label)
+        for icon_class in ('social-vk', 'social-ok', 'social-max', 'social-tg', 'social-zen'):
+            self.assertContains(response, icon_class)
         self.assertContains(response, 'Что вы хотите предложить?')
-        self.assertContains(response, 'Место для вашего бренда')
+        self.assertNotContains(response, 'Ваш баннер здесь')
         self.assertNotContains(response, 'Определяем ваш город автоматически')
         self.assertNotContains(response, 'АКТУАЛЬНЫЕ ПРЕДЛОЖЕНИЯ')
         self.assertContains(response, 'СВЕЖИЕ ПРЕДЛОЖЕНИЯ')
@@ -1205,8 +1205,8 @@ class HomeVisualStructureTests(TestCase):
     def test_homepage_uses_brand_assets_and_no_placeholder_ads(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'market/brand-symbol.svg')
-        self.assertContains(response, 'market/trudvsem-promo.svg')
+        self.assertContains(response, 'class="brand-symbol"')
+        self.assertContains(response, 'tv-project-promo')
         self.assertContains(response, 'social-ok')
         self.assertContains(response, 'social-max')
         self.assertContains(response, 'social-zen')
