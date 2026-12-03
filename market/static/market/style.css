@@ -66,3 +66,8 @@
 .review-context p{margin-bottom:0;color:var(--muted);font-size:12px}
 .completion-form{margin:12px 0}
 .completion-form button{font-size:12px;padding:10px 15px}
+
+.favorite-form{margin:12px 0}
+.favorite-form button{font-size:12px}
+.favorite-form .button{border-color:var(--line)}
+.listingbottom form{margin:0}
