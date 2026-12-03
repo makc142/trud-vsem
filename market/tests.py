@@ -791,17 +791,20 @@ class PlatformSmokeTests(TestCase):
         self.assertNotIn('persistent_database', response.json())
 
 
-    def test_public_listing_form_hides_private_distribution_and_payment_settings(self):
+    def test_public_listing_form_exposes_region_targeting_but_hides_private_settings(self):
         plan = PricingPlan.objects.create(code='priority-test', title='Приоритетное размещение', price=399, cities_included=1)
         self.client.force_login(self.user)
         response = self.client.get(reverse('create_listing'))
         self.assertEqual(response.status_code, 200)
-        for private_field in ['pricing_plan', 'platforms', 'distribution_scope', 'partner_program', 'referral_link']:
+        self.assertContains(response, 'name="distribution_scope"')
+        self.assertContains(response, 'name="target_cities"')
+        self.assertContains(response, 'name="target_regions"')
+        for private_field in ['pricing_plan', 'platforms', 'partner_program', 'referral_link']:
             self.assertNotContains(response, f'name="{private_field}"')
         response = self.client.post(reverse('create_listing'), {
             'kind': 'service', 'title': 'Обычное объявление', 'description': 'Описание услуги',
             'city': str(self.city.pk), 'category_ref': 'Нестандартная услуга',
-            'pricing_plan': str(plan.pk), 'privacy_consent': 'on',
+            'distribution_scope': 'one', 'pricing_plan': str(plan.pk), 'privacy_consent': 'on',
         })
         self.assertEqual(response.status_code, 302)
         listing = Listing.objects.get(title='Обычное объявление')
