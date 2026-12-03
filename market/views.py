@@ -8,8 +8,8 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 import re
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application
-from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile
+from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm
 
 def _city_listings(qs, city):
     if city:
@@ -185,7 +185,21 @@ def dashboard(request):
     listings=Listing.objects.filter(author=request.user).order_by('-created_at')
     received=Application.objects.filter(listing__author=request.user).select_related('listing','applicant')
     sent=Application.objects.filter(applicant=request.user).select_related('listing','listing__city','listing__author')
-    return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent})
+    profile,_=CandidateProfile.objects.get_or_create(user=request.user)\n    public_candidate_ids=set(CandidateProfile.objects.filter(public=True,user__is_active=True).values_list('user_id',flat=True))\n    return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent,'candidate_profile':profile,'public_candidate_ids':public_candidate_ids})
+@login_required
+def edit_candidate_profile(request):
+    profile,_=CandidateProfile.objects.get_or_create(user=request.user)
+    form=CandidateProfileForm(request.POST or None,instance=profile)
+    if request.method=='POST' and form.is_valid():
+        form.save()
+        messages.success(request,'Профиль соискателя сохранён.')
+        return redirect('dashboard')
+    return render(request,'market/candidate_profile_form.html',{'form':form,'profile':profile})
+
+def candidate_profile(request,user_id):
+    profile=get_object_or_404(CandidateProfile.objects.select_related('user','city'),user_id=user_id,public=True,user__is_active=True)
+    return render(request,'market/candidate_profile.html',{'profile':profile})
+
 def register(request):
     form=RegisterForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
