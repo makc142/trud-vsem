@@ -16,6 +16,16 @@ def _city_listings(qs, city):
         qs = qs.filter(Q(distribution_scope='one', city=city) | Q(distribution_scope='selected', target_cities=city) | Q(distribution_scope='all')).distinct()
     return qs
 
+def detect_city(request):
+    if request.method != 'POST':
+        return JsonResponse({'ok': False, 'error': 'method_not_allowed'}, status=405)
+    city_name = request.POST.get('city_name', '').strip()[:100]
+    city = City.objects.filter(name__iexact=city_name, is_active=True).first()
+    if not city:
+        return JsonResponse({'ok': False, 'error': 'city_not_found'})
+    request.session['active_city_slug'] = city.slug
+    return JsonResponse({'ok': True, 'city': city.name, 'slug': city.slug})
+
 def select_region(request):
     if request.method == 'POST':
         slug = request.POST.get('city', '').strip()
@@ -169,17 +179,19 @@ def employer_profile(request,user_id):
     })
 @login_required
 def create_listing(request):
-    form=ListingForm(request.POST or None)
+    active_city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
+    form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None})
     if request.method=='POST' and form.is_valid():
         obj=form.save(commit=False); obj.author=request.user; obj.status='moderation'; obj.platforms=form.cleaned_data.get('platforms', []);
-        if obj.category_ref_id: obj.category=obj.category_ref.name
+        obj.category=obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text','Другое')
+
         if obj.pricing_plan_id and obj.pricing_plan.price > 0:
             messages.error(request,'Оплата тарифов пока не подключена. Выберите бесплатное размещение или дождитесь активации оплаты.')
             return render(request,'market/form.html',{'form':form})
         obj.save(); form.save_m2m()
         messages.success(request,'Объявление отправлено на модерацию. После проверки оно появится на сайте и будет поставлено в очередь публикации.')
         return redirect('dashboard')
-    return render(request,'market/form.html',{'form':form})
+    return render(request,'market/form.html',{'form':form,'active_city':active_city,'profession_suggestions':Category.objects.filter(is_active=True,children__isnull=True).order_by('name')})
 @login_required
 def dashboard(request):
     listings=Listing.objects.filter(author=request.user).order_by('-created_at')
