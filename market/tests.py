@@ -7,7 +7,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
@@ -656,3 +656,39 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(listing.status,'draft')
         sender.assert_not_called()
         self.assertFalse(Publication.objects.filter(listing=listing).exists())
+
+
+    def test_user_can_add_and_remove_listing_from_favorites(self):
+        self.client.force_login(self.user)
+        url=reverse('toggle_favorite',args=[self.listing.pk])
+        response=self.client.post(url,{'next':reverse('listing_detail',args=[self.listing.pk])})
+        self.assertRedirects(response,reverse('listing_detail',args=[self.listing.pk]))
+        self.assertTrue(Favorite.objects.filter(user=self.user,listing=self.listing).exists())
+        response=self.client.post(url,{'next':reverse('listing_detail',args=[self.listing.pk])})
+        self.assertRedirects(response,reverse('listing_detail',args=[self.listing.pk]))
+        self.assertFalse(Favorite.objects.filter(user=self.user,listing=self.listing).exists())
+
+    def test_favorites_page_shows_only_current_users_published_listings(self):
+        other=User.objects.create_user(username='favorite_other',password='StrongPass123!')
+        Favorite.objects.create(user=self.user,listing=self.listing)
+        other_listing=Listing.objects.create(author=other,kind='job',title='Чужое избранное',description='Описание',city=self.city,status='published')
+        Favorite.objects.create(user=other,listing=other_listing)
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('my_favorites'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,self.listing.title)
+        self.assertNotContains(response,other_listing.title)
+
+    def test_favorites_require_login_and_only_published_listings_can_be_saved(self):
+        self.assertEqual(self.client.get(reverse('my_favorites')).status_code,302)
+        draft=Listing.objects.create(author=self.user,kind='job',title='Черновик',description='Описание',city=self.city,status='draft')
+        self.client.force_login(self.user)
+        response=self.client.post(reverse('toggle_favorite',args=[draft.pk]))
+        self.assertEqual(response.status_code,404)
+        self.assertFalse(Favorite.objects.filter(user=self.user,listing=draft).exists())
+
+    def test_listing_detail_knows_if_user_saved_the_listing(self):
+        Favorite.objects.create(user=self.user,listing=self.listing)
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('listing_detail',args=[self.listing.pk]))
+        self.assertTrue(response.context['is_favorite'])
