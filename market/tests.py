@@ -7,7 +7,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport, SiteVisit
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport, SiteVisit, UserConsent
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
@@ -148,9 +148,14 @@ class PlatformSmokeTests(TestCase):
             'first_name': 'New',
             'last_name': 'User',
             'password': 'StrongPass123!',
+            'accept_terms': 'on',
+            'accept_privacy': 'on',
         })
         self.assertRedirects(response, reverse('dashboard'))
         self.assertTrue(User.objects.filter(username='newuser').exists())
+        consent = UserConsent.objects.get(user__username='newuser')
+        self.assertEqual(consent.terms_version, 'draft-1')
+        self.assertEqual(consent.privacy_policy_version, 'draft-1')
         self.client.logout()
         response = self.client.post('/login/', {
             'username': 'newuser',
@@ -168,6 +173,8 @@ class PlatformSmokeTests(TestCase):
             'first_name': 'Another',
             'last_name': 'User',
             'password': 'StrongPass123!',
+            'accept_terms': 'on',
+            'accept_privacy': 'on',
         })
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='another_user').exists())
@@ -180,6 +187,8 @@ class PlatformSmokeTests(TestCase):
             'first_name': 'Weak',
             'last_name': 'User',
             'password': 'password123',
+            'accept_terms': 'on',
+            'accept_privacy': 'on',
         })
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(username='weak_password_user').exists())
@@ -972,3 +981,16 @@ class SiteAnalyticsMiddlewareTests(TestCase):
     def test_tracking_can_be_disabled(self):
         self.client.get(reverse('home'))
         self.assertEqual(SiteVisit.objects.count(), 0)
+
+
+
+class RegistrationConsentTests(TestCase):
+    def test_registration_requires_both_legal_acceptances(self):
+        response = self.client.post('/register/', {
+            'username': 'no_consent',
+            'email': 'no-consent@example.com',
+            'password': 'StrongPass123!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(User.objects.filter(username='no_consent').exists())
+        self.assertFalse(UserConsent.objects.exists())

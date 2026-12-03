@@ -7,6 +7,8 @@ from .models import Listing,Comment,Category,City,PricingPlan,Application,Candid
 class RegisterForm(forms.ModelForm):
     password=forms.CharField(widget=forms.PasswordInput,min_length=8,label='Пароль')
     email=forms.EmailField(required=True,label='Электронная почта')
+    accept_terms=forms.BooleanField(required=True,label='Принимаю пользовательское соглашение')
+    accept_privacy=forms.BooleanField(required=True,label='Согласен на обработку персональных данных')
     class Meta:
         model=User; fields=['username','email','first_name','last_name']; labels={'username':'Логин','email':'Электронная почта','first_name':'Имя','last_name':'Фамилия'}
     def clean_email(self):

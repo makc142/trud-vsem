@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Q
 from django.utils import timezone
-from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, Favorite, Notification, ReferralClick, ListingReport
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, Favorite, Notification, ReferralClick, ListingReport, UserConsent
 from .distribution import queue_social_publications
 from .management.commands.publish_social_queue import send_publication
 admin.site.site_header='Труд всем · Управление платформой'
@@ -185,3 +185,17 @@ class ListingReportAdmin(admin.ModelAdmin):
     def dismiss_reports(self,request,queryset):
         count=queryset.exclude(status='dismissed').update(status='dismissed',reviewed_at=timezone.now())
         self.message_user(request,f'Отклонено жалоб: {count}.')
+
+
+
+@admin.register(UserConsent)
+class UserConsentAdmin(admin.ModelAdmin):
+    list_display = ('user', 'terms_version', 'privacy_policy_version', 'accepted_at')
+    search_fields = ('user__username', 'user__email')
+    readonly_fields = ('user', 'terms_version', 'privacy_policy_version', 'accepted_at')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

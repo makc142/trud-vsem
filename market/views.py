@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.contrib.auth.models import User
 from django.db.models import Q, Avg
-from django.db import connection
+from django.db import connection, transaction
 from django.http import JsonResponse, HttpResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, Notification, ListingReport, SocialChannel, SiteVisit
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, Notification, ListingReport, SocialChannel, SiteVisit, UserConsent
 from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm, ListingReportForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
@@ -567,7 +567,15 @@ def _safe_next(request, fallback='dashboard'):
 def register(request):
     form=RegisterForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
-        user=form.save(); login(request,user,backend='django.contrib.auth.backends.ModelBackend'); return _safe_next(request)
+        with transaction.atomic():
+            user=form.save()
+            UserConsent.objects.create(
+                user=user,
+                terms_version=settings.TERMS_VERSION,
+                privacy_policy_version=settings.PRIVACY_POLICY_VERSION,
+            )
+        login(request,user,backend='django.contrib.auth.backends.ModelBackend')
+        return _safe_next(request)
     return render(request,'market/auth.html',{'form':form,'heading':'Создать аккаунт','button':'Зарегистрироваться'})
 def login_view(request):
     if request.method=='POST':
@@ -587,7 +595,7 @@ def add_comment(request,pk):
     if form.is_valid(): c=form.save(commit=False); c.listing=listing; c.author=request.user; c.save(); messages.success(request,'Комментарий добавлен.')
     return redirect('listing_detail',pk=pk)
 def terms(request): return render(request,'market/legal.html',{'title':'Пользовательское соглашение','body':'Используя платформу, пользователь обязуется размещать достоверную информацию, соблюдать законодательство РФ и правила площадки. Объявления могут проходить модерацию, временно скрываться или удаляться при нарушении правил. Платформа предоставляет технические инструменты публикации и взаимодействия пользователей и не становится стороной сделок между заказчиками и исполнителями. Перед коммерческим запуском этот документ необходимо дополнить реквизитами оператора и проверить с юристом.'})
-def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'Оператор обрабатывает данные, необходимые для регистрации, размещения объявлений, связи пользователей, оплаты и обеспечения безопасности. Для предварительного определения города может обрабатываться IP-адрес и передаваться сервису IP-геолокации; определяется приблизительное местоположение, а не точный адрес. Пользователь может в любой момент вручную выбрать другой город или отключить автоматический выбор, выбрав «Вся Россия». Данные не должны публиковаться без законного основания. Пользователь может обратиться к оператору по вопросам доступа, исправления и удаления данных в пределах применимого законодательства. Перед запуском необходимо указать юридическое лицо или ИП, адрес оператора, состав данных, сроки хранения, основания обработки и контакты для обращений.'})
+def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'ЧЕРНОВИК — документ нельзя считать готовым к коммерческому запуску до заполнения реквизитов оператора и юридической проверки.\\n\\nОператор: [указать ФИО / наименование ИП или ООО]. Адрес: [указать]. Контакт для обращений по персональным данным: [указать].\\n\\nДля регистрации и работы платформы могут обрабатываться имя, адрес электронной почты, данные профиля, город, содержание объявлений, контактные данные, отклики и переписка, а также сведения о платежах и безопасности. Цели обработки: создание аккаунта, размещение и поиск объявлений, взаимодействие пользователей, модерация, безопасность, исполнение платежей и выполнение требований закона.\\n\\nIP-геолокация отключена по умолчанию и не отправляет IP во внешний сервис. Если оператор отдельно подключит IP_GEOLOCATION_URL, IP-адрес будет передаваться указанному геосервису для приблизительного определения города. Браузерная геолокация запрашивается только с разрешения пользователя. Аналитика платформы не сохраняет IP, сырые поисковые фразы, cookie или идентификаторы пользователей; она включается настройкой на production-хостинге.\\n\\nДо запуска оператор обязан заполнить категории получателей и подрядчиков, правовые основания, сроки хранения и удаления, место хранения основной базы и резервных копий, порядок отзыва согласия и адрес для запросов субъектов. Персональные данные граждан РФ должны обрабатываться с соблюдением требований локализации в РФ и иных применимых требований 152-ФЗ.'})
 @login_required
 def start_payment(request, payment_id):
     payment=get_object_or_404(Payment.objects.select_related('listing','plan'),pk=payment_id,user=request.user)

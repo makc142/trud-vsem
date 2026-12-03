@@ -316,3 +316,18 @@ class SiteVisit(models.Model):
 
     def __str__(self):
         return f'{self.path} — {self.created_at:%Y-%m-%d %H:%M}'
+
+
+class UserConsent(models.Model):
+    """Versioned record of a user's acceptance of the platform's legal documents."""
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='legal_consent')
+    terms_version = models.CharField(max_length=32)
+    privacy_policy_version = models.CharField(max_length=32)
+    accepted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Согласие пользователя с документами'
+        verbose_name_plural = 'Согласия пользователей'
+
+    def __str__(self):
+        return f'{self.user} — {self.accepted_at:%Y-%m-%d}'
