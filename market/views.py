@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
+from django.db import connection
 import re
 from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage,Review
 from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm,ReviewForm
@@ -416,4 +417,17 @@ def publish_listing(request,pk):
     messages.info(request,'Объявление отправлено на модерацию. Публикация в соцсетях доступна после подключения официальных API и прав каналов.')
     return redirect('dashboard')
 def health(request):
-    return JsonResponse({'status': 'ok'})
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+        persistent = connection.vendor == 'postgresql'
+        return JsonResponse({
+            'status': 'ok',
+            'database': 'ok',
+            'database_engine': connection.vendor,
+            'persistent_database': persistent,
+            'warning': None if persistent else 'Для постоянного хранения пользовательских данных подключите PostgreSQL через DATABASE_URL.',
+        })
+    except Exception:
+        return JsonResponse({'status': 'error', 'database': 'unavailable'}, status=503)
