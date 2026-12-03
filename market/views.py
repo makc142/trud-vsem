@@ -164,7 +164,7 @@ def category_page(request,slug):
     descendants = Category.objects.filter(parent=category, is_active=True).prefetch_related('children')
     return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city})
 def listing_detail(request,pk):
-    listing=get_object_or_404(Listing.objects.exclude(kind='partner'),pk=pk,status='published').__class__ if False else get_object_or_404(Listing,pk=pk,status='published').__class__ if False else get_object_or_404(Listing,pk=pk,status='published').__class__
+    listing = get_object_or_404(Listing.objects.exclude(kind='partner'), pk=pk, status='published')
     banners=BannerAd.objects.filter(is_active=True,placement='listing')
     referral=listing.referral_link
     if listing.partner_program_id:
