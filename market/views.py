@@ -164,7 +164,7 @@ def catalog(request):
         page_obj = paginator.page(1)
     query_params = request.GET.copy()
     query_params.pop('page', None)
-    return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'salary_min':salary_min,'salary_max':salary_max,'schedule':schedule,'district':district,'sort':sort,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).exclude(parent__parent__name='Партнёрские программы').order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
+    return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'salary_min':salary_min,'salary_max':salary_max,'schedule':schedule,'district':district,'sort':sort,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children__children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).exclude(parent__parent__name='Партнёрские программы').order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
 def _breadcrumb_json(request, items):
     """Build safe Schema.org breadcrumb data for indexable public pages."""
     data = {
