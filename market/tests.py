@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from unittest.mock import patch
@@ -310,3 +310,25 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code,404)
         application.refresh_from_db()
         self.assertEqual(application.status,'new')
+
+    def test_candidate_profile_is_private_by_default_and_can_be_published(self):
+        candidate=User.objects.create_user(username='candidate',password='StrongPass123!')
+        profile=CandidateProfile.objects.create(user=candidate,profession='Водитель',city=self.city,about='Опытный водитель')
+        response=self.client.get(reverse('candidate_profile',args=[candidate.pk]))
+        self.assertEqual(response.status_code,404)
+        profile.public=True; profile.save()
+        response=self.client.get(reverse('candidate_profile',args=[candidate.pk]))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Водитель')
+        self.assertNotContains(response,candidate.email)
+
+    def test_candidate_profile_edit_requires_login_and_saves(self):
+        candidate=User.objects.create_user(username='candidate',password='StrongPass123!')
+        response=self.client.get(reverse('edit_candidate_profile'))
+        self.assertEqual(response.status_code,302)
+        self.client.force_login(candidate)
+        response=self.client.post(reverse('edit_candidate_profile'),{'profession':'Сварщик','city':self.city.pk,'experience':'5 лет','about':'Опыт','salary_min':'70000','salary_max':'100000','public':'on'})
+        self.assertRedirects(response,reverse('dashboard'))
+        profile=CandidateProfile.objects.get(user=candidate)
+        self.assertTrue(profile.public)
+        self.assertEqual(profile.profession,'Сварщик')
