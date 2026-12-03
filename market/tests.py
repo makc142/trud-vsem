@@ -1,4 +1,5 @@
 import json
+import os
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
@@ -594,3 +595,28 @@ class PlatformSmokeTests(TestCase):
         payload={'event':'payment.succeeded','object':{'id':'missing-payment'}}
         response=self.client.post(reverse('yookassa_webhook'),data=json.dumps(payload),content_type='application/json')
         self.assertEqual(response.status_code,404)
+
+
+    def test_vk_sender_normalizes_group_id_and_records_remote_post(self):
+        channel=SocialChannel.objects.create(city=self.city,platform='vk',name='VK Пермь',external_id='club12345',credential_env_key='VK_ACCESS_TOKEN',is_active=True)
+        publication=Publication.objects.create(listing=self.listing,channel=channel,post_text='Тестовая публикация',status='queued')
+        with patch.dict(os.environ,{'VK_ACCESS_TOKEN':'test-token'}), patch('market.management.commands.publish_social_queue._post_json',return_value={'response':{'post_id':987}}) as api:
+            external_id=send_publication(publication)
+        self.assertEqual(external_id,'987')
+        self.assertEqual(api.call_args.args[1]['owner_id'],'-12345')
+
+    def test_telegram_sender_rejects_text_over_platform_limit(self):
+        channel=SocialChannel.objects.create(city=self.city,platform='telegram',name='Telegram Пермь',external_id='@perm_jobs',credential_env_key='TELEGRAM_BOT_TOKEN',is_active=True)
+        publication=Publication.objects.create(listing=self.listing,channel=channel,post_text='x'*4097,status='queued')
+        with patch.dict(os.environ,{'TELEGRAM_BOT_TOKEN':'test-token'}):
+            with self.assertRaises(ValueError):
+                send_publication(publication)
+
+    def test_social_sender_waits_without_token_and_rejects_invalid_vk_group_id(self):
+        channel=SocialChannel.objects.create(city=self.city,platform='vk',name='VK без ID',external_id='not-a-group',credential_env_key='VK_ACCESS_TOKEN',is_active=True)
+        publication=Publication.objects.create(listing=self.listing,channel=channel,post_text='Тест',status='queued')
+        with patch.dict(os.environ,{'VK_ACCESS_TOKEN':''}):
+            self.assertIsNone(send_publication(publication))
+        with patch.dict(os.environ,{'VK_ACCESS_TOKEN':'test-token'}):
+            with self.assertRaises(ValueError):
+                send_publication(publication)
