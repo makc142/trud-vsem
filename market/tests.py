@@ -207,6 +207,12 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response, 'Казанская вакансия')
         self.assertContains(response, 'Устранить протечку')
 
+    def test_region_switch_from_city_page_opens_new_city(self):
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan')
+        response = self.client.post(reverse('select_region'), {'city': kazan.slug, 'next': reverse('city', args=[self.city.slug])})
+        self.assertRedirects(response, reverse('city', args=[kazan.slug]))
+        self.assertEqual(self.client.session.get('active_city_slug'), kazan.slug)
+
     def test_logout_requires_post(self):
         client = Client()
         client.force_login(self.user)
