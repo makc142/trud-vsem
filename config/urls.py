@@ -3,7 +3,7 @@ from django.urls import path
 from market import views
 urlpatterns = [
  path('admin/', admin.site.urls), path('health/', views.health, name='health'), path('', views.home, name='home'),
- path('catalog/', views.catalog, name='catalog'), path('region/select/', views.select_region, name='select_region'), path('region/detect/', views.detect_city, name='detect_city'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
+ path('catalog/', views.catalog, name='catalog'), path('api/professions/', views.profession_suggestions, name='profession_suggestions'), path('region/select/', views.select_region, name='select_region'), path('region/detect/', views.detect_city, name='detect_city'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
  path('listing/<int:pk>/', views.listing_detail, name='listing_detail'), path('create/', views.create_listing, name='create_listing'),
  path('employer/<int:user_id>/', views.employer_profile, name='employer_profile'),
  path('dashboard/', views.dashboard, name='dashboard'), path('candidates/', views.candidate_directory, name='candidate_directory'), path('profile/candidate/edit/', views.edit_candidate_profile, name='edit_candidate_profile'), path('candidate/<int:user_id>/', views.candidate_profile, name='candidate_profile'), path('register/', views.register, name='register'),
