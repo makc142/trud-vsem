@@ -1,4 +1,5 @@
-from django.shortcuts import render,redirect,get_object_or_404
+from django.shortcuts import re
+import jsonnder,redirect,get_object_or_404
 from django.contrib.auth import login,authenticate,logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -9,9 +10,12 @@ from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
 from django.db import connection
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 import re
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage,Review
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage,Review,Payment
 from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm,ReviewForm
+from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
 def _city_listings(qs, city):
     if city:
@@ -207,13 +211,15 @@ def create_listing(request):
     active_city=City.objects.filter(slug=request.session.get('active_city_slug',''),is_active=True).first()
     form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None,'kind':request.GET.get('kind',''),'category_ref':request.GET.get('profession','')})
     if request.method=='POST' and form.is_valid():
-        obj=form.save(commit=False); obj.author=request.user; obj.status='moderation'; obj.platforms=form.cleaned_data.get('platforms', []);
+        obj=form.save(commit=False); obj.author=request.user; obj.platforms=form.cleaned_data.get('platforms', []);
         obj.category=obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text','Другое')
-
-        if obj.pricing_plan_id and obj.pricing_plan.price > 0:
-            messages.error(request,'Оплата тарифов пока не подключена. Выберите бесплатное размещение или дождитесь активации оплаты.')
-            return render(request,'market/form.html',{'form':form,'active_city':active_city,'profession_suggestions':Category.objects.filter(is_active=True,children__isnull=True).order_by('name')})
+        paid_plan=bool(obj.pricing_plan_id and obj.pricing_plan.price>0)
+        obj.status='draft' if paid_plan else 'moderation'
         obj.save(); form.save_m2m()
+        if paid_plan:
+            payment=Payment.objects.create(user=request.user,listing=obj,plan=obj.pricing_plan,amount=obj.pricing_plan.price,status='pending')
+            messages.info(request,'Объявление сохранено. Для платного тарифа сначала завершите оплату, затем объявление поступит на модерацию.')
+            return redirect('start_payment',payment_id=payment.pk)
         messages.success(request,'Объявление отправлено на модерацию. После проверки оно появится на сайте и будет поставлено в очередь публикации.')
         return redirect('dashboard')
     return render(request,'market/form.html',{'form':form,'active_city':active_city,'profession_suggestions':Category.objects.filter(is_active=True,children__isnull=True).order_by('name')})
@@ -402,6 +408,89 @@ def add_comment(request,pk):
     return redirect('listing_detail',pk=pk)
 def terms(request): return render(request,'market/legal.html',{'title':'Пользовательское соглашение','body':'Используя платформу, пользователь обязуется размещать достоверную информацию, соблюдать законодательство РФ и правила площадки. Объявления могут проходить модерацию, временно скрываться или удаляться при нарушении правил. Платформа предоставляет технические инструменты публикации и взаимодействия пользователей и не становится стороной сделок между заказчиками и исполнителями. Перед коммерческим запуском этот документ необходимо дополнить реквизитами оператора и проверить с юристом.'})
 def privacy(request): return render(request,'market/legal.html',{'title':'Политика обработки персональных данных','body':'Оператор обрабатывает данные, необходимые для регистрации, размещения объявлений, связи пользователей, оплаты и обеспечения безопасности. Для предварительного определения города может обрабатываться IP-адрес и передаваться сервису IP-геолокации; определяется приблизительное местоположение, а не точный адрес. Пользователь может в любой момент вручную выбрать другой город или отключить автоматический выбор, выбрав «Вся Россия». Данные не должны публиковаться без законного основания. Пользователь может обратиться к оператору по вопросам доступа, исправления и удаления данных в пределах применимого законодательства. Перед запуском необходимо указать юридическое лицо или ИП, адрес оператора, состав данных, сроки хранения, основания обработки и контакты для обращений.'})
+@login_required
+def start_payment(request, payment_id):
+    payment=get_object_or_404(Payment.objects.select_related('listing','plan'),pk=payment_id,user=request.user)
+    if payment.status=='succeeded':
+        return redirect('payment_status',payment_id=payment.pk)
+    return_url=request.build_absolute_uri(reverse('payment_return',args=[payment.pk]))
+    try:
+        confirmation_url=create_checkout(payment,return_url)
+        if confirmation_url:
+            return redirect(confirmation_url)
+        _sync_payment_state(payment)
+        return redirect('payment_status',payment_id=payment.pk)
+    except PaymentGatewayNotConfigured as exc:
+        return render(request,'market/payment_status.html',{'payment':payment,'gateway_error':str(exc),'gateway_ready':False})
+    except PaymentGatewayError as exc:
+        return render(request,'market/payment_status.html',{'payment':payment,'gateway_error':str(exc),'gateway_ready':True})
+
+
+def _sync_payment_state(payment):
+    if not payment.provider_id or payment.status!='pending':
+        return payment
+    try:
+        provider_status=verify_payment(payment)
+    except (PaymentGatewayNotConfigured,PaymentGatewayError):
+        return payment
+    if provider_status=='succeeded':
+        payment.status='succeeded'
+        payment.save(update_fields=['status'])
+        if payment.listing_id and payment.listing.status=='draft':
+            payment.listing.status='moderation'
+            payment.listing.save(update_fields=['status','updated_at'])
+    elif provider_status=='canceled':
+        payment.status='canceled'
+        payment.save(update_fields=['status'])
+    return payment
+
+
+@login_required
+def payment_status(request,payment_id):
+    payment=get_object_or_404(Payment.objects.select_related('listing','plan'),pk=payment_id,user=request.user)
+    _sync_payment_state(payment)
+    payment.refresh_from_db()
+    ready=bool(os.getenv('YOOKASSA_SHOP_ID') and os.getenv('YOOKASSA_SECRET_KEY'))
+    return render(request,'market/payment_status.html',{'payment':payment,'gateway_ready':ready})
+
+
+@login_required
+def payment_return(request,payment_id):
+    return payment_status(request,payment_id)
+
+
+@csrf_exempt
+@require_POST
+def yookassa_webhook(request):
+    try:
+        payload=json.loads(request.body.decode('utf-8'))
+    except (ValueError,UnicodeDecodeError):
+        return JsonResponse({'ok':False,'error':'invalid_json'},status=400)
+    event=payload.get('event','')
+    provider_id=(payload.get('object') or {}).get('id','')
+    if not provider_id:
+        return JsonResponse({'ok':False,'error':'missing_payment_id'},status=400)
+    payment=Payment.objects.select_related('listing').filter(provider_id=provider_id).first()
+    if not payment:
+        return JsonResponse({'ok':False,'error':'payment_not_found'},status=404)
+    try:
+        provider_status=verify_payment(payment)
+    except PaymentGatewayNotConfigured:
+        return JsonResponse({'ok':False,'error':'gateway_not_configured'},status=503)
+    except PaymentGatewayError:
+        return JsonResponse({'ok':False,'error':'payment_verification_failed'},status=400)
+    if event=='payment.succeeded' and provider_status=='succeeded':
+        payment.status='succeeded'
+        payment.save(update_fields=['status'])
+        if payment.listing_id and payment.listing.status=='draft':
+            payment.listing.status='moderation'
+            payment.listing.save(update_fields=['status','updated_at'])
+    elif event=='payment.canceled' and provider_status=='canceled':
+        payment.status='canceled'
+        payment.save(update_fields=['status'])
+    return JsonResponse({'ok':True,'status':payment.status})
+
+
 def pricing(request): return render(request,'market/pricing.html',{'plans':PricingPlan.objects.filter(is_active=True)})
 def go_referral(request,pk):
     link=get_object_or_404(ReferralLink,pk=pk,is_active=True)
@@ -413,7 +502,12 @@ def go_referral(request,pk):
 @login_required
 def publish_listing(request,pk):
     obj=get_object_or_404(Listing,pk=pk,author=request.user)
-    if obj.status=='draft': obj.status='moderation'; obj.save(update_fields=['status'])
+    if obj.status=='draft':
+        if obj.pricing_plan_id and obj.pricing_plan.price>0 and not Payment.objects.filter(listing=obj,status='succeeded').exists():
+            payment=Payment.objects.filter(listing=obj,user=request.user,status='pending').order_by('-created_at').first()
+            messages.error(request,'Сначала завершите оплату выбранного тарифа.')
+            return redirect('payment_status',payment_id=payment.pk) if payment else redirect('dashboard')
+        obj.status='moderation'; obj.save(update_fields=['status'])
     messages.info(request,'Объявление отправлено на модерацию. Публикация в соцсетях доступна после подключения официальных API и прав каналов.')
     return redirect('dashboard')
 def health(request):
