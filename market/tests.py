@@ -1,6 +1,7 @@
 from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
+from django.core.management import call_command
 from market.models import City, Category, SocialChannel, Listing, Publication
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 
@@ -13,6 +14,10 @@ class PlatformSmokeTests(TestCase):
         self.leaf = Category.objects.create(name='Устранение протечек', slug='leaks', parent=self.group, listing_kinds=['service'], hashtag='устранение_протечек')
         self.user = User.objects.create_user(username='tester', password='StrongPass123!')
         self.listing = Listing.objects.create(author=self.user, kind='service', title='Устранить протечку', description='Течёт труба', city=self.city, category='Устранение протечек', category_ref=self.leaf, status='published', publish_now=True)
+
+    def test_category_seed_command_completes(self):
+        call_command('seed_categories')
+        self.assertTrue(Category.objects.filter(parent__isnull=True, is_active=True).exists())
 
     def test_health_endpoint(self):
         response = self.client.get('/health/')
