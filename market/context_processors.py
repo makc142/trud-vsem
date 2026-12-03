@@ -23,4 +23,5 @@ def site_region(request):
         'favorite_count': favorite_count,
         'unread_notification_count': unread_notification_count,
         'region_auto_detected': bool(request.session.get('_region_auto_detected') and not request.session.get('_region_selected_manually')),
+        'region_manually_selected': bool(request.session.get('_region_selected_manually')),
     }
