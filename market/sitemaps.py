@@ -23,7 +23,7 @@ class CitySitemap(Sitemap):
         return City.objects.filter(is_active=True)
 
     def location(self,item):
-        return reverse('city_page',kwargs={'slug':item.slug})
+        return reverse('city',kwargs={'slug':item.slug})
 
 
 class CategorySitemap(Sitemap):
@@ -34,7 +34,7 @@ class CategorySitemap(Sitemap):
         return Category.objects.filter(is_active=True)
 
     def location(self,item):
-        return reverse('category_page',kwargs={'slug':item.slug})
+        return reverse('category',kwargs={'slug':item.slug})
 
 
 class ListingSitemap(Sitemap):
