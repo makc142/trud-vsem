@@ -55,3 +55,14 @@
 .conversation-form textarea{width:100%;min-height:90px;padding:13px;border:1px solid var(--line);border-radius:12px;font:inherit;font-size:13px;resize:vertical}
 .conversation-form button{justify-self:end}
 @media(max-width:560px){.chat-message{max-width:94%}.message-thread-card{padding:16px}}
+
+.review-list{display:grid;gap:12px;max-width:900px}
+.review-card{border:1px solid var(--line);border-radius:14px;padding:17px 19px;background:#fff}
+.review-card>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.review-card p{color:#536057;line-height:1.65;font-size:13px}
+.review-card small{color:#89958d;font-size:10px}
+.review-stars{font-weight:800;color:#9b6a19;font-size:12px}
+.review-context{border:1px solid var(--line);border-radius:12px;padding:15px;margin-top:18px}
+.review-context p{margin-bottom:0;color:var(--muted);font-size:12px}
+.completion-form{margin:12px 0}
+.completion-form button{font-size:12px;padding:10px 15px}
