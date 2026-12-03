@@ -28,10 +28,14 @@ class ListingAdmin(admin.ModelAdmin):
     @admin.action(description='Одобрить и опубликовать на сайте')
     def approve_listings(self, request, queryset):
         count = 0
+        skipped = 0
         for listing in queryset:
+            if listing.pricing_plan_id and listing.pricing_plan.price > 0 and not Payment.objects.filter(listing=listing,status='succeeded').exists():
+                listing.status = 'draft'; listing.save(update_fields=['status']); skipped += 1
+                continue
             listing.status = 'published'; listing.save(update_fields=['status'])
             count += queue_social_publications(listing)
-        self.message_user(request, f'Объявления опубликованы на сайте. Создано задач автопубликации: {count}.')
+        self.message_user(request, f'Опубликовано: {count}; не допущено без подтверждённой оплаты: {skipped}; задач соцпубликации: {count}.')
     @admin.action(description='Отклонить объявления')
     def reject_listings(self, request, queryset): queryset.update(status='rejected')
 @admin.register(Publication)
