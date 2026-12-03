@@ -1,4 +1,5 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
 from market.models import Category, PricingPlan
 
 # Каталог вдохновлён логикой больших сервисных маркетплейсов: направление → специализация.
@@ -61,22 +62,26 @@ TREE = {
 class Command(BaseCommand):
     help = 'Создать расширенный каталог рубрик и тарифы размещения'
     def handle(self, *args, **kwargs):
-        for root_order, (root_name, groups) in enumerate(TREE.items()):
-            kind = ['job'] if root_name == 'Работа' else ['gig'] if root_name == 'Подработка и шабашка' else ['partner'] if root_name == 'Партнёрские программы' else ['service']
-            root, _ = Category.objects.update_or_create(slug=self.slug(root_name), defaults={'name': root_name, 'parent': None, 'listing_kinds': kind, 'sort_order': root_order, 'is_active': True})
-            for i, (group_name, items) in enumerate(groups):
-                group, _ = Category.objects.update_or_create(slug=self.slug(root_name + '-' + group_name), defaults={'name': group_name, 'parent': root, 'listing_kinds': kind, 'sort_order': i, 'is_active': True})
-                for j, item in enumerate(items):
-                    Category.objects.update_or_create(slug=self.slug(root_name + '-' + group_name + '-' + item), defaults={'name': item, 'parent': group, 'listing_kinds': kind, 'hashtag': self.tag(item), 'sort_order': j, 'is_active': True})
-        plans = [
-            ('one-standard', 'Один город · обычная очередь', 0, 1, 0, 3),
-            ('one-fast', 'Без очереди · один город', 99, 1, 1, 0),
-            ('ten-cities', 'Пакет 10 городов', 499, 10, 1, 0),
-            ('all-cities', 'Все активные города', 3999, 0, 1, 0),
-        ]
-        for code, title, price, cities, days, queue in plans:
-            PricingPlan.objects.update_or_create(code=code, defaults={'title': title, 'price': price, 'cities_included': cities, 'priority_days': days, 'queue_days': queue, 'description': 'После модерации; охват зависит от реально подключённых сообществ.'})
-        self.stdout.write(self.style.SUCCESS('Расширенный каталог и тарифы созданы/обновлены.'))
+        # Seed the full hierarchy in one transaction to avoid hundreds of
+        # individual SQLite commits during a cold start.
+        with transaction.atomic():
+            for root_order, (root_name, groups) in enumerate(TREE.items()):
+                kind = ['job'] if root_name == 'Работа' else ['gig'] if root_name == 'Подработка и шабашка' else ['partner'] if root_name == 'Партнёрские программы' else ['service']
+                root, _ = Category.objects.update_or_create(slug=self.slug(root_name), defaults={'name': root_name, 'parent': None, 'listing_kinds': kind, 'sort_order': root_order, 'is_active': True})
+                for i, (group_name, items) in enumerate(groups):
+                    group, _ = Category.objects.update_or_create(slug=self.slug(root_name + '-' + group_name), defaults={'name': group_name, 'parent': root, 'listing_kinds': kind, 'sort_order': i, 'is_active': True})
+                    for j, item in enumerate(items):
+                        Category.objects.update_or_create(slug=self.slug(root_name + '-' + group_name + '-' + item), defaults={'name': item, 'parent': group, 'listing_kinds': kind, 'hashtag': self.tag(item), 'sort_order': j, 'is_active': True})
+            plans = [
+                ('one-standard', 'Один город · обычная очередь', 0, 1, 0, 3),
+                ('one-fast', 'Без очереди · один город', 99, 1, 1, 0),
+                ('ten-cities', 'Пакет 10 городов', 499, 10, 1, 0),
+                ('all-cities', 'Все активные города', 3999, 0, 1, 0),
+            ]
+            for code, title, price, cities, days, queue in plans:
+                PricingPlan.objects.update_or_create(code=code, defaults={'title': title, 'price': price, 'cities_included': cities, 'priority_days': days, 'queue_days': queue, 'description': 'После модерации; охват зависит от реально подключённых сообществ.'})
+            self.stdout.write(self.style.SUCCESS('Расширенный каталог и тарифы созданы/обновлены.'))
+
 
     def slug(self, s):
         import re
