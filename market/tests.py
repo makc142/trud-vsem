@@ -2,7 +2,8 @@ import json
 import os
 from django.test import TestCase, Client, RequestFactory
 from django.contrib.admin.sites import AdminSite
-from django.contrib.messages.storage.fallback import FallbackStorage
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
@@ -629,9 +630,10 @@ class PlatformSmokeTests(TestCase):
         channel=SocialChannel.objects.create(city=self.city,platform='vk',name='VK Пермь',external_id='12345',credential_env_key='VK_ACCESS_TOKEN',is_active=True)
         listing=Listing.objects.create(author=self.user,kind='service',title='Пост после модерации',description='Описание',city=self.city,category='Мастер',status='moderation',publish_now=True)
         request=RequestFactory().post('/admin/')
+        SessionMiddleware(lambda req: None).process_request(request)
+        request.session.save()
+        MessageMiddleware(lambda req: None).process_request(request)
         request.user=self.user
-        request.session=self.client.session
-        request._messages=FallbackStorage(request)
         model_admin=ListingAdmin(Listing,AdminSite())
         with patch('market.admin.send_publication',return_value='vk-post-555'):
             model_admin.approve_listings(request,Listing.objects.filter(pk=listing.pk))
