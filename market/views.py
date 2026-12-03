@@ -185,7 +185,8 @@ def dashboard(request):
     listings=Listing.objects.filter(author=request.user).order_by('-created_at')
     received=Application.objects.filter(listing__author=request.user).select_related('listing','applicant')
     sent=Application.objects.filter(applicant=request.user).select_related('listing','listing__city','listing__author')
-    profile,_=CandidateProfile.objects.get_or_create(user=request.user)\n    public_candidate_ids=set(CandidateProfile.objects.filter(public=True,user__is_active=True).values_list('user_id',flat=True))\n    return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent,'candidate_profile':profile,'public_candidate_ids':public_candidate_ids})
+    profile,_=CandidateProfile.objects.get_or_create(user=request.user)
+    public_candidate_ids=set(CandidateProfile.objects.filter(public=True,user__is_active=True).values_list('user_id',flat=True))\n    return render(request,'market/dashboard.html',{'listings':listings,'received_applications':received,'sent_applications':sent,'candidate_profile':profile,'public_candidate_ids':public_candidate_ids})
 @login_required
 def edit_candidate_profile(request):
     profile,_=CandidateProfile.objects.get_or_create(user=request.user)
