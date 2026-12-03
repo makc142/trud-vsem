@@ -472,7 +472,7 @@ def _safe_next(request, fallback='dashboard'):
 def register(request):
     form=RegisterForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
-        user=form.save(); login(request,user,backend='axes.backends.AxesStandaloneBackend'); return _safe_next(request)
+        user=form.save(); login(request,user,backend='django.contrib.auth.backends.ModelBackend'); return _safe_next(request)
     return render(request,'market/auth.html',{'form':form,'heading':'Создать аккаунт','button':'Зарегистрироваться'})
 def login_view(request):
     if request.method=='POST':
