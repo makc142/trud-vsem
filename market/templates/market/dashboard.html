@@ -1,5 +1,5 @@
 {% extends 'market/base.html' %}
-{% block content %}
+{% block robots_meta %}noindex,nofollow{% endblock %}{% block content %}
 <section class="pagehero">
   <div class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</div>
   <h1>Здравствуйте, {{ user.first_name|default:user.username }}!</h1>
