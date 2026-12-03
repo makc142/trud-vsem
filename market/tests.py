@@ -75,6 +75,39 @@ class PlatformSmokeTests(TestCase):
         self.user = User.objects.create_user(username='tester', password='StrongPass123!')
         self.listing = Listing.objects.create(author=self.user, kind='service', title='Устранить протечку', description='Течёт труба', city=self.city, category='Устранение протечек', category_ref=self.leaf, status='published', publish_now=True)
 
+    def test_region_distribution_is_included_in_each_selected_city_listing_feed(self):
+        second_city = City.objects.create(name='Березники', region='Пермский край', slug='berezniki')
+        regional_listing = Listing.objects.create(
+            author=self.user, kind='job', title='Работа по всему краю',
+            description='Проверка регионального показа', city=self.city,
+            distribution_scope='regions', target_regions=['Пермский край'],
+            status='published',
+        )
+        regional_listing.target_cities.set(
+            City.objects.filter(is_active=True, region__in=regional_listing.target_regions)
+        )
+        from market.views import _city_listings
+        queryset = _city_listings(Listing.objects.filter(pk=regional_listing.pk), second_city)
+        self.assertTrue(queryset.filter(pk=regional_listing.pk).exists())
+
+    def test_create_listing_expands_selected_regions_to_city_targets(self):
+        second_city = City.objects.create(name='Березники', region='Пермский край', slug='berezniki')
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('create_listing'), {
+            'kind': 'job',
+            'title': 'Требуется водитель',
+            'description': 'Работа по Пермскому краю',
+            'city': self.city.pk,
+            'distribution_scope': 'regions',
+            'target_regions': ['Пермский край'],
+            'category_ref': 'Водитель',
+            'privacy_consent': 'on',
+        })
+        self.assertRedirects(response, reverse('dashboard'))
+        created = Listing.objects.get(title='Требуется водитель')
+        self.assertEqual(created.status, 'moderation')
+        self.assertEqual(set(created.target_cities.values_list('pk', flat=True)), {self.city.pk, second_city.pk})
+
     def test_homepage_hides_city_directory_and_partner_promotion(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)

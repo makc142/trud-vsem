@@ -25,7 +25,11 @@ from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotC
 
 def _city_listings(qs, city):
     if city:
-        qs = qs.filter(Q(distribution_scope='one', city=city) | Q(distribution_scope='selected', target_cities=city) | Q(distribution_scope='all')).distinct()
+        qs = qs.filter(
+            Q(distribution_scope='one', city=city)
+            | Q(distribution_scope__in=['selected', 'regions'], target_cities=city)
+            | Q(distribution_scope='all')
+        ).distinct()
     return qs
 
 def detect_city(request):
@@ -335,6 +339,8 @@ def create_listing(request):
         obj.status = 'moderation'
         obj.save()
         form.save_m2m()
+        if obj.distribution_scope == 'regions':
+            obj.target_cities.set(City.objects.filter(is_active=True, region__in=obj.target_regions))
         messages.success(request, 'Объявление отправлено на проверку. После одобрения оно появится на сайте и будет отправлено в подключённые сообщества выбранных городов или регионов.')
         return redirect('dashboard')
     return render(request, 'market/form.html', {
