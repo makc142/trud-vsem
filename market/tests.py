@@ -19,6 +19,34 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['status'], 'ok')
 
+    def test_homepage_renders_with_cyrillic_city_slug(self):
+        City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Абакан')
+        self.assertContains(response, '/city/абакан/')
+
+    def test_cyrillic_city_route_resolves_and_renders(self):
+        city = City.objects.create(name='Абакан', region='Республика Хакасия', slug='абакан')
+        response = self.client.get(reverse('city', args=[city.slug]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Абакан')
+
+    def test_catalog_and_key_public_pages_render(self):
+        for path in ['/catalog/', '/pricing/', '/legal/terms/', '/legal/privacy/']:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+
+    def test_listing_detail_renders(self):
+        response = self.client.get(reverse('listing_detail', args=[self.listing.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Устранить протечку')
+
+    def test_register_and_login_pages_render(self):
+        self.assertEqual(self.client.get('/register/').status_code, 200)
+        self.assertEqual(self.client.get('/login/').status_code, 200)
+
     def test_hashtag_normalization(self):
         self.assertEqual(make_hashtag('Сантехник'), '#сантехник')
         self.assertEqual(make_hashtag('Пермский край'), '#пермский_край')
