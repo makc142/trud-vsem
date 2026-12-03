@@ -134,3 +134,23 @@
 @media(min-width:651px) and (max-width:850px){.top nav{display:none}.tv-hero-inner{grid-template-columns:1fr .8fr}.tv-hero h1{font-size:47px}.tv-hero-visual{transform:scale(.9)}.tv-category-grid{grid-template-columns:repeat(3,1fr)}}
 
 @media(max-width:650px){.top .main-nav{display:none}}
+
+/* Expanded hierarchical catalogue */
+.tv-home-catalog{display:grid;gap:12px}
+.tv-home-catalog .category-accordion{border:1px solid var(--line,#e6e9ef);border-radius:16px;background:#fff;overflow:hidden}
+.tv-home-catalog .category-accordion>summary{padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none}
+.tv-home-catalog .category-accordion>summary::-webkit-details-marker{display:none}
+.tv-home-catalog .category-accordion>summary strong{font-size:16px}
+.tv-home-catalog .category-accordion>summary span{font-size:13px;color:var(--muted,#687386)}
+.tv-home-catalog-groups{padding:0 20px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.tv-home-catalog-group{min-width:0}
+.tv-catalog-group-title{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:var(--ink,#172033);text-decoration:none;margin-bottom:8px}
+.tv-home-catalog .category-links{display:flex;flex-wrap:wrap;gap:7px 14px}
+.tv-home-catalog .category-links a{font-size:13px;color:var(--muted,#687386);text-decoration:none}
+.tv-home-catalog .category-links a:hover,.tv-catalog-group-title:hover{color:var(--accent,#2457d6)}
+.tv-all-link{display:inline-flex;align-items:center;margin-top:12px;font-weight:700;text-decoration:none}
+.catalog-directory{margin-top:30px}
+.category-breadcrumbs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted,#687386);margin:8px 0 22px}
+.category-breadcrumbs a{color:inherit;text-decoration:none}
+.category-breadcrumbs a:last-child{color:var(--ink,#172033);font-weight:700}
+@media(max-width:680px){.tv-home-catalog-groups{grid-template-columns:1fr;padding:0 15px 16px}.tv-home-catalog .category-accordion>summary{padding:15px;align-items:flex-start;flex-direction:column;gap:5px}}

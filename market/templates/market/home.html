@@ -43,7 +43,7 @@
 </section>
 <section class="tv-catalog-section">
  <div class="tv-section-heading"><div><span class="tv-label">КАТАЛОГ</span><h2>Найдите своё направление</h2></div><a class="tv-all-link" href="{% url 'catalog' %}">Весь каталог <span>→</span></a></div>
- <div class="tv-category-grid">{% for parent in categories %}<a class="tv-category-card" href="{% url 'category' parent.slug %}"><span class="tv-category-symbol">{{ forloop.counter|stringformat:"02d" }}</span><b>{{ parent.name }}</b><small>{{ parent.children.count }} направлений</small><i>↗</i></a>{% endfor %}</div>
+ <div class="compact-categories tv-home-catalog">{% for parent in categories %}<details class="category-accordion"><summary><strong>{{ parent.name }}</strong><span>Все направления · {{ parent.children.count }} разделов</span></summary><div class="tv-home-catalog-groups">{% for group in parent.children.all %}<div class="tv-home-catalog-group"><a class="tv-catalog-group-title" href="{% url 'category_path' group.url_path %}">{{ group.name }} <span>→</span></a><div class="category-links">{% for leaf in group.children.all %}<a href="{% url 'category_path' leaf.url_path %}">{{ leaf.name }}</a>{% endfor %}</div></div>{% endfor %}<a class="tv-all-link" href="{% url 'category_path' parent.url_path %}">Все направления: {{ parent.name }} →</a></div></details>{% endfor %}</div>
 </section>
 <section class="tv-publish-band">
  <div class="tv-publish-copy"><span class="tv-label">ОДНО ОБЪЯВЛЕНИЕ — НЕСКОЛЬКО ПЛОЩАДОК</span><h2>Вы публикуете один раз.<br>Дальше — работа системы.</h2><p>После проверки объявление размещается на сайте и направляется в выбранные подключённые сообщества по городам и регионам.</p></div>
