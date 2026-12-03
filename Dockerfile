@@ -10,12 +10,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Run the Django smoke/regression suite in every image build.
-RUN ALLOWED_HOSTS='*' python manage.py test --noinput
-
 # Do not create migrations during the image build.
 # Migrations are applied when the container starts.
 RUN python manage.py collectstatic --noinput
+
+# Run the Django smoke/regression suite in every image build.
+# Disable HTTPS redirects only inside the isolated build-time test process.
+RUN ALLOWED_HOSTS='*' SECURE_SSL_REDIRECT='False' python manage.py test --noinput
 
 EXPOSE 8000
 
