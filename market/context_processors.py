@@ -1,5 +1,5 @@
 from django.db.models import Q
-from .models import City, ApplicationMessage, Favorite
+from .models import City, ApplicationMessage, Favorite, Notification
 
 
 def site_region(request):
@@ -8,8 +8,10 @@ def site_region(request):
     selected_city = cities.filter(slug=selected_slug).first() if selected_slug else None
     unread_message_count = 0
     favorite_count = 0
+    unread_notification_count = 0
     if request.user.is_authenticated:
         favorite_count = Favorite.objects.filter(user=request.user,listing__status='published').count()
+        unread_notification_count = Notification.objects.filter(user=request.user,is_read=False).count()
         unread_message_count = ApplicationMessage.objects.filter(
             Q(application__applicant=request.user) | Q(application__listing__author=request.user),
             read_at__isnull=True,
@@ -19,5 +21,6 @@ def site_region(request):
         'active_city': selected_city,
         'unread_message_count': unread_message_count,
         'favorite_count': favorite_count,
+        'unread_notification_count': unread_notification_count,
         'region_auto_detected': bool(request.session.get('_region_auto_detected') and not request.session.get('_region_selected_manually')),
     }
