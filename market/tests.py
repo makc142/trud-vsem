@@ -37,6 +37,7 @@ class PlatformSmokeTests(TestCase):
         response = self.client.get(reverse('city', args=[city.slug]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Абакан')
+        self.assertEqual(self.client.session.get('active_city_slug'), city.slug)
 
     def test_catalog_and_key_public_pages_render(self):
         for path in ['/catalog/', '/pricing/', '/legal/terms/', '/legal/privacy/']:
