@@ -16,7 +16,17 @@ class PricingPlanAdmin(admin.ModelAdmin): list_display=('title','price','cities_
 @admin.register(BannerAd)
 class BannerAdAdmin(admin.ModelAdmin): list_display=('title','advertiser','placement','is_active','starts_at','ends_at'); list_filter=('placement','is_active')
 @admin.register(SocialChannel)
-class ChannelAdmin(admin.ModelAdmin): list_display=('name','city','platform','is_active'); list_filter=('platform','city','is_active')
+class ChannelAdmin(admin.ModelAdmin):
+    list_display=('name','city','platform','is_active')
+    list_filter=('platform','city','is_active')
+    search_fields=('name','external_id','city__name')
+    def formfield_for_dbfield(self,db_field,request,**kwargs):
+        field=super().formfield_for_dbfield(db_field,request,**kwargs)
+        if db_field.name=='external_id':
+            field.help_text='VK: числовой ID сообщества или club12345. Telegram: @имя_канала или chat_id вида -100123456789.'
+        if db_field.name=='credential_env_key':
+            field.help_text='Укажите имя переменной окружения: VK_ACCESS_TOKEN или TELEGRAM_BOT_TOKEN. Сам токен храните только в секретах Render.'
+        return field
 @admin.register(PartnerProgram)
 class PartnerAdmin(admin.ModelAdmin): list_display=('name','category','is_active')
 @admin.register(ReferralLink)
@@ -67,7 +77,29 @@ class PublicationAdmin(admin.ModelAdmin):
     list_display=('listing','channel','status','published_at')
     list_filter=('status','channel__platform','channel__city')
     search_fields=('listing__title','channel__name','error')
-    actions=['retry_failed']
+    actions=['retry_failed','send_queued_now']
+    @admin.action(description='Отправить выбранные публикации из очереди сейчас')
+    def send_queued_now(self,request,queryset):
+        sent=failed=waiting=0
+        rows=queryset.filter(status='queued').select_related('channel','listing')
+        for publication in rows:
+            if publication.scheduled_for and publication.scheduled_for>timezone.now():
+                waiting+=1
+                continue
+            try:
+                external_id=send_publication(publication)
+                if external_id is None:
+                    waiting+=1
+                    continue
+                publication.status='sent'; publication.external_post_id=external_id
+                publication.published_at=timezone.now(); publication.error=''
+                publication.save(update_fields=['status','external_post_id','published_at','error'])
+                sent+=1
+            except Exception as exc:
+                publication.status='failed'; publication.error=str(exc)[:2000]
+                publication.save(update_fields=['status','error'])
+                failed+=1
+        self.message_user(request,f'Отправлено: {sent}; ожидают токены или времени: {waiting}; ошибок: {failed}.')
     @admin.action(description='Повторить отправку выбранных публикаций с ошибкой')
     def retry_failed(self, request, queryset):
         sent = failed = waiting = 0
