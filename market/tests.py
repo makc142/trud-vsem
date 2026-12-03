@@ -694,3 +694,17 @@ class PlatformSmokeTests(TestCase):
         self.client.force_login(self.user)
         response=self.client.get(reverse('listing_detail',args=[self.listing.pk]))
         self.assertTrue(response.context['is_favorite'])
+
+
+    def test_service_listing_accepts_private_enquiry_and_creates_chat(self):
+        requester=User.objects.create_user(username='service_requester',password='StrongPass123!')
+        self.client.force_login(requester)
+        response=self.client.post(reverse('apply_to_listing',args=[self.listing.pk]),{'message':'Нужен ремонт сегодня'})
+        self.assertRedirects(response,reverse('listing_detail',args=[self.listing.pk]))
+        application=Application.objects.get(listing=self.listing,applicant=requester)
+        self.assertTrue(ApplicationMessage.objects.filter(application=application,sender=requester,body='Нужен ремонт сегодня').exists())
+
+    def test_service_listing_detail_has_private_request_action(self):
+        response=self.client.get(reverse('listing_detail',args=[self.listing.pk]))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Запросить услугу')
