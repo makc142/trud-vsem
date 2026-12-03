@@ -255,3 +255,12 @@ class PlatformSmokeTests(TestCase):
         self.assertEqual(response.context['page_obj'].number, 2)
         self.assertEqual(response.context['page_obj'].paginator.count, 22)
         self.assertContains(response, 'Страница 2 из 2')
+
+    def test_public_employer_profile_shows_only_public_active_listings(self):
+        private_listing = Listing.objects.create(author=self.user, kind='job', title='Скрытое объявление', description='Не показывать', city=self.city, status='published', anonymous=True)
+        response = self.client.get(reverse('employer_profile', args=[self.user.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Устранить протечку')
+        self.assertNotContains(response, 'Скрытое объявление')
+        self.assertContains(response, 'активных объявлений')
+        self.assertEqual(response.context['listing_count'], 1)
