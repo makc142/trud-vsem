@@ -194,3 +194,21 @@ class CandidateProfile(models.Model):
         verbose_name='Профиль соискателя'
         verbose_name_plural='Профили соискателей'
     def __str__(self): return f'Профиль соискателя: {self.user}'
+
+
+class ApplicationMessage(models.Model):
+    application=models.ForeignKey(Application,on_delete=models.CASCADE,related_name='messages')
+    sender=models.ForeignKey(User,on_delete=models.CASCADE,related_name='application_messages')
+    body=models.TextField(max_length=3000)
+    created_at=models.DateTimeField(auto_now_add=True)
+    read_at=models.DateTimeField(null=True,blank=True)
+    class Meta:
+        ordering=('created_at',)
+        indexes=[
+            models.Index(fields=('application','created_at'),name='appmsg_thread_time'),
+            models.Index(fields=('sender','read_at'),name='appmsg_sender_read'),
+        ]
+        verbose_name='Сообщение переписки'
+        verbose_name_plural='Сообщения переписок'
+    def __str__(self):
+        return f'Сообщение #{self.pk} к отклику #{self.application_id}'
