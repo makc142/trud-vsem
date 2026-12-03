@@ -19,6 +19,8 @@ def _city_listings(qs, city):
 def detect_city(request):
     if request.method != 'POST':
         return JsonResponse({'ok': False, 'error': 'method_not_allowed'}, status=405)
+    if request.session.get('_region_selected_manually'):
+        return JsonResponse({'ok': False, 'error': 'manual_selection'})
     city_name = request.POST.get('city_name', '').strip()[:100]
     city = City.objects.filter(name__iexact=city_name, is_active=True).first()
     if not city:
@@ -194,7 +196,7 @@ def create_listing(request):
 
         if obj.pricing_plan_id and obj.pricing_plan.price > 0:
             messages.error(request,'Оплата тарифов пока не подключена. Выберите бесплатное размещение или дождитесь активации оплаты.')
-            return render(request,'market/form.html',{'form':form})
+            return render(request,'market/form.html',{'form':form,'active_city':active_city,'profession_suggestions':Category.objects.filter(is_active=True,children__isnull=True).order_by('name')})
         obj.save(); form.save_m2m()
         messages.success(request,'Объявление отправлено на модерацию. После проверки оно появится на сайте и будет поставлено в очередь публикации.')
         return redirect('dashboard')
