@@ -1,5 +1,8 @@
 {% extends 'market/base.html' %}{% block content %}
-<section class="pagehero"><div class="eyebrow">ПЕРЕПИСКА ПО ОТКЛИКУ</div><h1>{{ other_user.get_full_name|default:other_user.username }}</h1><p><a href="{% url 'listing_detail' application.listing_id %}">{{ application.listing.title }}</a> · {{ application.listing.city.name }} · {{ application.get_status_display }}</p><a class="textlink" href="{% url 'my_messages' %}">← Все переписки</a></section>
+<section class="pagehero"><div class="eyebrow">ПЕРЕПИСКА ПО ОТКЛИКУ</div><h1>{{ other_user.get_full_name|default:other_user.username }}</h1><p><a href="{% url 'listing_detail' application.listing_id %}">{{ application.listing.title }}</a> · {{ application.listing.city.name }} · {{ application.get_status_display }}</p><a class="textlink" href="{% url 'my_messages' %}">← Все переписки</a>
+{% if application.status == 'accepted' and user.id == application.listing.author_id %}<form method="post" action="{% url 'update_application_status' application.pk %}" class="completion-form">{% csrf_token %}<input type="hidden" name="status" value="completed"><button class="button" type="submit">Подтвердить завершение сотрудничества</button></form>{% endif %}
+{% if application.status == 'completed' %}{% if not my_review %}<a class="button" href="{% url 'submit_review' application.pk %}">Оставить отзыв о сотрудничестве</a>{% else %}<p class="muted">Ваш отзыв отправлен на модерацию{% if my_review.is_published %} и опубликован{% endif %}.</p>{% endif %}{% endif %}
+</section>
 <section class="section conversation-section">
   <div class="conversation-history">
     {% if initial_message %}<article class="chat-message {% if application.applicant_id == user.id %}mine{% else %}theirs{% endif %}"><b>{{ application.applicant.get_full_name|default:application.applicant.username }}</b><p>{{ initial_message|linebreaksbr }}</p><small>{{ application.created_at|date:'d.m.Y H:i' }} · Отклик</small></article>{% endif %}
