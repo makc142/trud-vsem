@@ -237,3 +237,21 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response, 'regionSearch')
         self.assertContains(response, 'Начните вводить название города')
         self.assertContains(response, 'Пермь')
+
+    def test_city_page_paginates_listings(self):
+        for index in range(21):
+            Listing.objects.create(author=self.user, kind='job', title=f'Пермская вакансия {index}', description='Работа в Перми', city=self.city, status='published')
+        response = self.client.get(reverse('city', args=[self.city.slug]) + '?page=2')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(response.context['page_obj'].paginator.count, 22)
+        self.assertContains(response, 'Страница 2 из 2')
+
+    def test_category_page_paginates_listings(self):
+        for index in range(21):
+            Listing.objects.create(author=self.user, kind='service', title=f'Услуга {index}', description='Проверка', city=self.city, category_ref=self.leaf, status='published')
+        response = self.client.get(reverse('category', args=[self.root.slug]) + '?page=2')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(response.context['page_obj'].paginator.count, 22)
+        self.assertContains(response, 'Страница 2 из 2')
