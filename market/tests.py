@@ -15,6 +15,28 @@ from market.admin import ListingAdmin
 from unittest.mock import patch
 
 
+class BreadcrumbStructuredDataTests(TestCase):
+    def test_city_page_has_valid_breadcrumb_json_ld(self):
+        city = City.objects.create(name='Пермь', region='Пермский край', slug='perm-breadcrumb')
+        response = self.client.get(reverse('city', kwargs={'slug': city.slug}))
+        self.assertEqual(response.status_code, 200)
+        scripts = response.content.decode().split('<script type="application/ld+json">')
+        raw = next(part.split('</script>', 1)[0] for part in scripts[1:] if 'BreadcrumbList' in part)
+        schema = json.loads(raw)
+        self.assertEqual(schema['@type'], 'BreadcrumbList')
+        self.assertEqual(schema['itemListElement'][-1]['name'], 'Пермь')
+        self.assertEqual(schema['itemListElement'][-1]['position'], 2)
+
+    def test_category_page_has_valid_breadcrumb_json_ld(self):
+        category = Category.objects.create(name='Репетиторы', slug='tutors-breadcrumb')
+        response = self.client.get(reverse('category', kwargs={'slug': category.slug}))
+        self.assertEqual(response.status_code, 200)
+        scripts = response.content.decode().split('<script type="application/ld+json">')
+        raw = next(part.split('</script>', 1)[0] for part in scripts[1:] if 'BreadcrumbList' in part)
+        schema = json.loads(raw)
+        self.assertEqual(schema['@type'], 'BreadcrumbList')
+        self.assertEqual(schema['itemListElement'][-1]['name'], 'Репетиторы')
+
 class JobPostingStructuredDataTests(TestCase):
     def test_public_job_page_includes_safe_jobposting_json_ld(self):
         city = City.objects.create(name='Пермь', region='Пермский край', slug='perm-seo')

@@ -135,6 +135,23 @@ def catalog(request):
     query_params = request.GET.copy()
     query_params.pop('page', None)
     return render(request,'market/catalog.html',{'listings':page_obj.object_list,'page_obj':page_obj,'paginator':paginator,'query_string':query_params.urlencode(),'cities':City.objects.filter(is_active=True),'q':q,'selected_city':city_slug,'selected_kind':kind,'selected_category':category,'salary_min':salary_min,'salary_max':salary_max,'schedule':schedule,'district':district,'sort':sort,'categories':Category.objects.filter(parent__isnull=True,is_active=True).prefetch_related('children'),'leaf_categories':Category.objects.filter(is_active=True,children__isnull=True).exclude(parent__parent__name='Партнёрские программы').order_by('name'),'banners':BannerAd.objects.filter(is_active=True,placement='catalog'),'active_city':city})
+def _breadcrumb_json(request, items):
+    """Build safe Schema.org breadcrumb data for indexable public pages."""
+    data = {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        'itemListElement': [
+            {
+                '@type': 'ListItem',
+                'position': position,
+                'name': name,
+                'item': request.build_absolute_uri(path),
+            }
+            for position, (name, path) in enumerate(items, start=1)
+        ],
+    }
+    return json.dumps(data, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
+
 def city_page(request,slug):
     city=get_object_or_404(City,slug=slug,is_active=True)
     request.session['active_city_slug'] = city.slug
@@ -144,7 +161,7 @@ def city_page(request,slug):
     except (PageNotAnInteger,EmptyPage): page_obj=paginator.page(1)
     query_params=request.GET.copy(); query_params.pop('page',None)
     banners=BannerAd.objects.filter(is_active=True,placement='city')
-    return render(request,'market/city.html',{'city':city,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city})
+    return render(request,'market/city.html',{'city':city,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city,'breadcrumb_schema':_breadcrumb_json(request,[('Главная',reverse('home')),(city.name,reverse('city',kwargs={'slug':city.slug}))])})
 def category_page(request,slug):
     category=get_object_or_404(Category,slug=slug,is_active=True)
     ids = [category.id]
@@ -162,7 +179,7 @@ def category_page(request,slug):
     query_params=request.GET.copy(); query_params.pop('page',None)
     banners=BannerAd.objects.filter(is_active=True,placement='category')
     descendants = Category.objects.filter(parent=category, is_active=True).prefetch_related('children')
-    return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city})
+    return render(request,'market/category.html',{'category':category,'descendants':descendants,'listings':page_obj.object_list,'page_obj':page_obj,'query_string':query_params.urlencode(),'banners':banners,'active_city':city,'breadcrumb_schema':_breadcrumb_json(request,[('Главная',reverse('home')),(category.name,reverse('category',kwargs={'slug':category.slug}))])})
 def listing_detail(request,pk):
     listing = get_object_or_404(Listing.objects.exclude(kind='partner'), pk=pk, status='published')
     banners=BannerAd.objects.filter(is_active=True,placement='listing')
@@ -198,7 +215,12 @@ def listing_detail(request,pk):
         }
         # Escape HTML-significant characters so user text cannot terminate the JSON-LD script.
         job_schema = json.dumps(job_schema, ensure_ascii=False).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    return render(request,'market/detail.html',{'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral,'job_schema':job_schema})
+    breadcrumb_schema = _breadcrumb_json(request, [
+        ('Главная', reverse('home')),
+        (listing.city.name, reverse('city', kwargs={'slug': listing.city.slug})),
+        (listing.title, reverse('listing_detail', args=[listing.pk])),
+    ])
+    return render(request,'market/detail.html',{'breadcrumb_schema':breadcrumb_schema,'listing':listing,'form':CommentForm(),'application_form':application_form,'already_applied':already_applied,'my_application':my_application,'is_favorite':is_favorite,'banners':banners,'referral':referral,'job_schema':job_schema})
 @login_required
 def apply_to_listing(request,pk):
     listing=get_object_or_404(Listing,pk=pk,status='published',kind__in=['job','gig','service'])
