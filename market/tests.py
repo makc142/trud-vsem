@@ -48,11 +48,10 @@ class JobPostingStructuredDataTests(TestCase):
         response = self.client.get(reverse('listing_detail', args=[listing.pk]))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        parts = html.split('<script type="application/ld+json">', 1)
-        self.assertEqual(len(parts), 2)
-        json_text = parts[1].split('</script>', 1)[0]
-        schema = json.loads(json_text)
-        self.assertEqual(schema['@type'], 'JobPosting')
+        scripts = html.split('<script type="application/ld+json">')[1:]
+        schemas = [json.loads(part.split('</script>', 1)[0]) for part in scripts]
+        schema = next(item for item in schemas if item.get('@type') == 'JobPosting')
+        json_text = next(part.split('</script>', 1)[0] for part in scripts if '"@type": "JobPosting"' in part)
         self.assertEqual(schema['jobLocation']['address']['addressLocality'], 'Пермь')
         self.assertIn('\\u003c/script\\u003e', json_text)
 
