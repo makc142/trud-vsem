@@ -1,0 +1,8 @@
+{% extends 'market/base.html' %}{% block robots_meta %}noindex,nofollow{% endblock %}{% block content %}
+<section class="pagehero"><div class="eyebrow">ВАША АКТИВНОСТЬ</div><h1>Уведомления</h1><p>Новые отклики, изменения статусов и сообщения по вашим объявлениям.</p>
+{% if unread_notification_count %}<form method="post" action="{% url 'mark_notifications_read' %}">{% csrf_token %}<button class="button secondary" type="submit">Отметить всё прочитанным</button></form>{% endif %}</section>
+<section class="section"><div class="notification-list">
+{% for item in notifications %}<article class="notification-card {% if not item.is_read %}unread{% endif %}"><a href="{% url 'open_notification' item.pk %}"><div><b>{{ item.title }}</b>{% if not item.is_read %}<span class="unread-pill">Новое</span>{% endif %}</div><p>{{ item.body }}</p><small>{{ item.created_at|date:'d.m.Y H:i' }}</small></a></article>
+{% empty %}<div class="empty">Уведомлений пока нет.</div>{% endfor %}
+</div>{% if page_obj.paginator.num_pages > 1 %}<nav class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Далее →</a>{% endif %}</nav>{% endif %}</section>
+{% endblock %}
