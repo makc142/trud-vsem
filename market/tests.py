@@ -647,8 +647,10 @@ class PlatformSmokeTests(TestCase):
         plan=PricingPlan.objects.create(code='admin-paid-guard',title='Платный тариф',price=500,cities_included=1)
         listing=Listing.objects.create(author=self.user,kind='service',title='Неоплаченное объявление',description='Описание',city=self.city,pricing_plan=plan,status='moderation',publish_now=True)
         request=RequestFactory().post('/admin/')
+        SessionMiddleware(lambda req: None).process_request(request)
+        request.session.save()
+        MessageMiddleware(lambda req: None).process_request(request)
         request.user=self.user
-        request._messages=FallbackStorage(request)
         model_admin=ListingAdmin(Listing,AdminSite())
         with patch('market.admin.send_publication') as sender:
             model_admin.approve_listings(request,Listing.objects.filter(pk=listing.pk))
