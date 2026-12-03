@@ -659,8 +659,9 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get(reverse('health'))
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.json()['database'],'ok')
-        self.assertIn('persistent_database',response.json())
-        self.assertIn('database_engine',response.json())
+        self.assertIn('database_is_postgresql', response.json())
+        self.assertIn('database_engine', response.json())
+        self.assertNotIn('persistent_database', response.json())
 
 
     def test_public_listing_form_hides_private_distribution_and_payment_settings(self):
