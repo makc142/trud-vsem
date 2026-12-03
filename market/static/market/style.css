@@ -71,3 +71,11 @@
 .favorite-form button{font-size:12px}
 .favorite-form .button{border-color:var(--line)}
 .listingbottom form{margin:0}
+
+.notification-list{display:grid;gap:10px;max-width:900px;margin:auto}
+.notification-card{border:1px solid var(--line);border-radius:13px;padding:15px 18px;background:#fff}
+.notification-card.unread{border-color:#b9d7c4;background:#f7fbf8}
+.notification-card a{display:block;color:inherit;text-decoration:none}
+.notification-card a>div{display:flex;align-items:center;gap:10px}
+.notification-card p{margin:7px 0;color:#58665d;font-size:13px}
+.notification-card small{color:#87938b;font-size:10px}
