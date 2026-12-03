@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 
 
@@ -80,6 +80,45 @@ class PlatformSmokeTests(TestCase):
         created = Listing.objects.get(title='Нужен сантехник')
         self.assertEqual(created.status, 'moderation')
         self.assertEqual(created.category, self.leaf.name)
+
+    def test_catalog_search_and_filters(self):
+        response = self.client.get('/catalog/?q=протечку&city=perm&kind=service&category=leaks')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Устранить протечку')
+
+    def test_category_page_includes_nested_category_listings(self):
+        response = self.client.get(reverse('category', args=[self.root.slug]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Устранить протечку')
+
+    def test_authenticated_user_can_comment_on_listing(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('add_comment', args=[self.listing.pk]), {'body': 'Актуально?'})
+        self.assertRedirects(response, reverse('listing_detail', args=[self.listing.pk]))
+        self.assertTrue(Comment.objects.filter(listing=self.listing, author=self.user, body='Актуально?').exists())
+
+    def test_referral_redirect_records_click(self):
+        partner = PartnerProgram.objects.create(name='Партнёр доставки')
+        link = ReferralLink.objects.create(partner=partner, city=self.city, url='https://example.com/join')
+        response = self.client.get(reverse('go_referral', args=[link.pk]) + f'?city={self.city.pk}&source=smoke_test')
+        self.assertRedirects(response, 'https://example.com/join', fetch_redirect_response=False)
+        from market.models import ReferralClick
+        self.assertTrue(ReferralClick.objects.filter(referral_link=link, city=self.city, source='smoke_test').exists())
+
+    def test_owner_can_submit_draft_for_moderation(self):
+        self.listing.status = 'draft'
+        self.listing.save(update_fields=['status'])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('publish_listing', args=[self.listing.pk]))
+        self.assertRedirects(response, reverse('dashboard'))
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.status, 'moderation')
+
+    def test_user_cannot_submit_another_users_listing(self):
+        other = User.objects.create_user(username='other', password='StrongPass123!')
+        self.client.force_login(other)
+        response = self.client.get(reverse('publish_listing', args=[self.listing.pk]))
+        self.assertEqual(response.status_code, 404)
 
     def test_register_and_login_pages_render(self):
         self.assertEqual(self.client.get('/register/').status_code, 200)
