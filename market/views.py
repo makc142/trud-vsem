@@ -1,22 +1,25 @@
-from django.shortcuts import re
 import json
-import osnder,redirect,get_object_or_404
-from django.contrib.auth import login,authenticate,logout
+import os
+import re
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import login, authenticate, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth.models import User
 from django.db.models import Q, Avg
+from django.db import connection
 from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
-from django.db import connection
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-import re
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage,Review,Payment
-from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm,ReviewForm
+
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment
+from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
+
 
 def _city_listings(qs, city):
     if city:
