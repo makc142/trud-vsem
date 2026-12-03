@@ -35,7 +35,15 @@ class ListingAdmin(admin.ModelAdmin):
     @admin.action(description='Отклонить объявления')
     def reject_listings(self, request, queryset): queryset.update(status='rejected')
 @admin.register(Publication)
-class PublicationAdmin(admin.ModelAdmin): list_display=('listing','channel','status','published_at'); list_filter=('status','channel__platform','channel__city')
+class PublicationAdmin(admin.ModelAdmin):
+    list_display=('listing','channel','status','published_at')
+    list_filter=('status','channel__platform','channel__city')
+    search_fields=('listing__title','channel__name','error')
+    actions=['retry_failed']
+    @admin.action(description='Повторить отправку выбранных публикаций с ошибкой')
+    def retry_failed(self, request, queryset):
+        count = queryset.filter(status='failed').update(status='queued', error='')
+        self.message_user(request, f'Возвращено в очередь: {count}.')
 @admin.register(ReferralClick)
 class ReferralClickAdmin(admin.ModelAdmin): list_display=('referral_link','city','source','created_at'); list_filter=('source','city','referral_link__partner')
 admin.site.register([Comment,Payment])
