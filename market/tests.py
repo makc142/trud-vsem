@@ -1,6 +1,8 @@
 import json
 import os
-from django.test import TestCase, Client
+from django.test import TestCase, Client, RequestFactory
+from django.contrib.admin.sites import AdminSite
+from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
@@ -8,6 +10,7 @@ from market.models import City, Category, SocialChannel, Listing, Publication, P
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
+from market.admin import ListingAdmin
 from unittest.mock import patch
 
 
@@ -620,3 +623,33 @@ class PlatformSmokeTests(TestCase):
         with patch.dict(os.environ,{'VK_ACCESS_TOKEN':'test-token'}):
             with self.assertRaises(ValueError):
                 send_publication(publication)
+
+
+    def test_admin_approval_sends_due_social_posts_immediately(self):
+        channel=SocialChannel.objects.create(city=self.city,platform='vk',name='VK Пермь',external_id='12345',credential_env_key='VK_ACCESS_TOKEN',is_active=True)
+        listing=Listing.objects.create(author=self.user,kind='service',title='Пост после модерации',description='Описание',city=self.city,category='Мастер',status='moderation',publish_now=True)
+        request=RequestFactory().post('/admin/')
+        request.user=self.user
+        request._messages=FallbackStorage(request)
+        model_admin=ListingAdmin(Listing,AdminSite())
+        with patch('market.admin.send_publication',return_value='vk-post-555'):
+            model_admin.approve_listings(request,Listing.objects.filter(pk=listing.pk))
+        listing.refresh_from_db()
+        publication=Publication.objects.get(listing=listing,channel=channel)
+        self.assertEqual(listing.status,'published')
+        self.assertEqual(publication.status,'sent')
+        self.assertEqual(publication.external_post_id,'vk-post-555')
+
+    def test_admin_cannot_publish_paid_listing_without_successful_payment(self):
+        plan=PricingPlan.objects.create(code='admin-paid-guard',title='Платный тариф',price=500,cities_included=1)
+        listing=Listing.objects.create(author=self.user,kind='service',title='Неоплаченное объявление',description='Описание',city=self.city,pricing_plan=plan,status='moderation',publish_now=True)
+        request=RequestFactory().post('/admin/')
+        request.user=self.user
+        request._messages=FallbackStorage(request)
+        model_admin=ListingAdmin(Listing,AdminSite())
+        with patch('market.admin.send_publication') as sender:
+            model_admin.approve_listings(request,Listing.objects.filter(pk=listing.pk))
+        listing.refresh_from_db()
+        self.assertEqual(listing.status,'draft')
+        sender.assert_not_called()
+        self.assertFalse(Publication.objects.filter(listing=listing).exists())
