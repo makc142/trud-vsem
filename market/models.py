@@ -244,3 +244,35 @@ class Favorite(models.Model):
         verbose_name_plural='Избранные объявления'
     def __str__(self):
         return f'{self.user} ♥ {self.listing}'
+
+
+class ListingReport(models.Model):
+    REASONS=[
+        ('scam','Мошенничество или подозрительное предложение'),
+        ('spam','Спам или реклама'),
+        ('false_info','Недостоверная информация'),
+        ('abuse','Оскорбления или дискриминация'),
+        ('prohibited','Запрещённое содержание'),
+        ('other','Другая причина'),
+    ]
+    STATUSES=[
+        ('new','Новая жалоба'),
+        ('reviewing','На проверке'),
+        ('resolved','Нарушение подтверждено'),
+        ('dismissed','Нарушение не подтверждено'),
+    ]
+    listing=models.ForeignKey(Listing,on_delete=models.CASCADE,related_name='reports')
+    reporter=models.ForeignKey(User,on_delete=models.CASCADE,related_name='listing_reports')
+    reason=models.CharField(max_length=20,choices=REASONS)
+    details=models.TextField(max_length=1000,blank=True)
+    status=models.CharField(max_length=20,choices=STATUSES,default='new')
+    created_at=models.DateTimeField(auto_now_add=True)
+    reviewed_at=models.DateTimeField(null=True,blank=True)
+    class Meta:
+        ordering=('-created_at',)
+        constraints=[models.UniqueConstraint(fields=('listing','reporter'),name='unique_listing_reporter')]
+        indexes=[models.Index(fields=('status','created_at'),name='report_status_time')]
+        verbose_name='Жалоба на объявление'
+        verbose_name_plural='Жалобы на объявления'
+    def __str__(self):
+        return f'Жалоба #{self.pk}: {self.listing}'

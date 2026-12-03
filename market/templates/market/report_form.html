@@ -1,0 +1,9 @@
+{% extends 'market/base.html' %}{% block content %}
+<section class="formpage narrow">
+  <div class="eyebrow">БЕЗОПАСНОСТЬ ПЛАТФОРМЫ</div>
+  <h1>Пожаловаться на объявление</h1>
+  <p class="muted">Жалоба поступит модераторам. Укажите конкретную причину — это поможет быстрее проверить объявление.</p>
+  <div class="review-context"><b>{{ listing.title }}</b><p>{{ listing.city.name }} · {{ listing.get_kind_display }}</p></div>
+  <form method="post" class="formcard">{% csrf_token %}{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="button" type="submit">Отправить жалобу</button><a class="mutedlink" href="{% url 'listing_detail' listing.pk %}">Отмена</a></form>
+</section>
+{% endblock %}

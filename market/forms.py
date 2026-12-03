@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 from django.urls import reverse_lazy
-from .models import Listing,Comment,Category,City,PricingPlan,Application,CandidateProfile
+from .models import Listing,Comment,Category,City,PricingPlan,Application,CandidateProfile,ListingReport
 class RegisterForm(forms.ModelForm):
     password=forms.CharField(widget=forms.PasswordInput,min_length=8,label='Пароль')
     class Meta:
@@ -103,4 +103,14 @@ class ReviewForm(forms.Form):
         required=False,
         label='Комментарий',
         widget=forms.Textarea(attrs={'rows':5,'placeholder':'Опишите, как прошло сотрудничество — без личных контактов и оскорблений.'}),
+    )
+
+
+class ListingReportForm(forms.Form):
+    reason=forms.ChoiceField(choices=ListingReport.REASONS,label='Причина жалобы')
+    details=forms.CharField(
+        max_length=1000,
+        required=False,
+        label='Подробности',
+        widget=forms.Textarea(attrs={'rows':4,'placeholder':'Опишите, что именно вызывает подозрение (необязательно).','maxlength':1000}),
     )

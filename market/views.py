@@ -17,8 +17,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite
-from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite, ListingReport
+from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm, ListingReportForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
 
@@ -286,6 +286,33 @@ def submit_review(request, application_id):
         messages.success(request,'Отзыв отправлен на проверку. После модерации он появится в профиле.')
         return redirect('application_conversation',application_id=application.pk)
     return render(request,'market/review_form.html',{'form':form,'application':application,'reviewee':reviewee})
+
+
+@login_required
+def report_listing(request, pk):
+    listing=get_object_or_404(Listing,pk=pk,status='published')
+    if listing.author_id==request.user.id:
+        messages.error(request,'Нельзя пожаловаться на собственное объявление.')
+        return redirect('listing_detail',pk=listing.pk)
+    existing=ListingReport.objects.filter(listing=listing,reporter=request.user).first()
+    if existing:
+        messages.info(request,'Вы уже отправили жалобу на это объявление. Модератор проверит её.')
+        return redirect('listing_detail',pk=listing.pk)
+    form=ListingReportForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        recent_count=ListingReport.objects.filter(reporter=request.user,created_at__gte=timezone.now()-timezone.timedelta(hours=24)).count()
+        if recent_count>=10:
+            messages.error(request,'Достигнут дневной лимит жалоб. Если ситуация срочная, обратитесь в поддержку.')
+            return render(request,'market/report_form.html',{'form':form,'listing':listing},status=429)
+        ListingReport.objects.create(
+            listing=listing,
+            reporter=request.user,
+            reason=form.cleaned_data['reason'],
+            details=form.cleaned_data['details'].strip(),
+        )
+        messages.success(request,'Жалоба отправлена модераторам. Спасибо, что помогаете поддерживать порядок.')
+        return redirect('listing_detail',pk=listing.pk)
+    return render(request,'market/report_form.html',{'form':form,'listing':listing})
 
 
 @login_required

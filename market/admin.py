@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.db.models import Q
 from django.utils import timezone
-from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, Favorite, ReferralClick
+from .models import City, Category, PricingPlan, BannerAd, SocialChannel, PartnerProgram, ReferralLink, Listing, Comment, Application, ApplicationMessage, Review, Publication, Payment, Favorite, ReferralClick, ListingReport
 from .distribution import queue_social_publications
 from .management.commands.publish_social_queue import send_publication
 admin.site.site_header='Труд всем · Управление платформой'
@@ -163,3 +163,24 @@ class ReviewAdmin(admin.ModelAdmin):
     def hide_reviews(self,request,queryset):
         count=queryset.update(is_published=False)
         self.message_user(request,f'Скрыто отзывов: {count}.')
+
+
+@admin.register(ListingReport)
+class ListingReportAdmin(admin.ModelAdmin):
+    list_display=('listing','reporter','reason','status','created_at','reviewed_at')
+    list_filter=('status','reason','created_at')
+    search_fields=('listing__title','reporter__username','details')
+    readonly_fields=('created_at',)
+    actions=['mark_reviewing','resolve_reports','dismiss_reports']
+    @admin.action(description='Взять жалобы на проверку')
+    def mark_reviewing(self,request,queryset):
+        count=queryset.filter(status='new').update(status='reviewing')
+        self.message_user(request,f'На проверку отправлено жалоб: {count}.')
+    @admin.action(description='Подтвердить нарушения')
+    def resolve_reports(self,request,queryset):
+        count=queryset.exclude(status='resolved').update(status='resolved',reviewed_at=timezone.now())
+        self.message_user(request,f'Подтверждено жалоб: {count}.')
+    @admin.action(description='Отклонить жалобы')
+    def dismiss_reports(self,request,queryset):
+        count=queryset.exclude(status='dismissed').update(status='dismissed',reviewed_at=timezone.now())
+        self.message_user(request,f'Отклонено жалоб: {count}.')

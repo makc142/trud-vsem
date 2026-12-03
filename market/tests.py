@@ -7,7 +7,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, ListingReport
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
@@ -722,3 +722,28 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response,'Disallow: /admin/')
         self.assertContains(response,'Disallow: /dashboard/')
         self.assertContains(response,'Sitemap:')
+
+
+    def test_user_can_report_another_users_published_listing_once(self):
+        reporter=User.objects.create_user(username='reporter',password='StrongPass123!')
+        self.client.force_login(reporter)
+        response=self.client.post(reverse('report_listing',args=[self.listing.pk]),{'reason':'scam','details':'Подозрительные условия'})
+        self.assertRedirects(response,reverse('listing_detail',args=[self.listing.pk]))
+        report=ListingReport.objects.get(listing=self.listing,reporter=reporter)
+        self.assertEqual(report.reason,'scam')
+        self.assertEqual(report.status,'new')
+        self.client.post(reverse('report_listing',args=[self.listing.pk]),{'reason':'spam'})
+        self.assertEqual(ListingReport.objects.filter(listing=self.listing,reporter=reporter).count(),1)
+
+    def test_user_cannot_report_own_listing_or_unpublished_listing(self):
+        self.client.force_login(self.user)
+        response=self.client.post(reverse('report_listing',args=[self.listing.pk]),{'reason':'spam'})
+        self.assertRedirects(response,reverse('listing_detail',args=[self.listing.pk]))
+        self.assertFalse(ListingReport.objects.exists())
+        draft=Listing.objects.create(author=self.user,kind='job',title='Черновик для жалобы',description='Описание',city=self.city,status='draft')
+        self.assertEqual(self.client.get(reverse('report_listing',args=[draft.pk])).status_code,404)
+
+    def test_anonymous_user_must_login_to_report_listing(self):
+        response=self.client.get(reverse('report_listing',args=[self.listing.pk]))
+        self.assertEqual(response.status_code,302)
+        self.assertIn('/login/',response.url)
