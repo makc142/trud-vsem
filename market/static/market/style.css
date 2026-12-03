@@ -247,3 +247,13 @@
 .tv-catalog-accordion{align-items:start}
 @media(max-width:850px){.pagehero .searchbox{grid-template-columns:repeat(2,minmax(0,1fr))}.pagehero .searchbox button{grid-column:1/-1;width:100%}}
 @media(max-width:560px){.pagehero .searchbox{grid-template-columns:minmax(0,1fr)}.pagehero .searchbox button{width:100%}}
+
+/* Profi-style collapsed "Все" controls and search spacing */
+.tv-search-wrap{margin-top:30px!important;z-index:1!important}
+.tv-search{overflow:visible!important}
+.tv-all-control{display:inline-flex!important;align-items:center;gap:8px;padding:8px 13px;border:1px solid #dce9df;border-radius:9px;background:#f4faf5;color:#176b4b!important;font-size:11px!important;font-weight:900;white-space:nowrap}
+.tv-all-control i{font-style:normal;font-size:15px;transition:transform .2s}
+details[open]>summary .tv-all-control i{transform:rotate(180deg)}
+.category-accordion>summary{display:flex;align-items:center;justify-content:space-between;gap:15px;cursor:pointer}
+.tv-home-subgroup>summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:650px){.tv-search-wrap{margin-top:22px!important}.tv-search{overflow:visible!important}.tv-all-control{padding:7px 10px}}

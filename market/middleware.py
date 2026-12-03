@@ -1,6 +1,7 @@
 import ipaddress
 import logging
 import re
+import time
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -50,7 +51,6 @@ def detect_region(request):
         return
     if request.method != "GET":
         return
-    session["_region_geo_checked"] = True
     ip = _client_ip(request)
     if not ip:
         return
@@ -58,6 +58,10 @@ def detect_region(request):
     if not endpoint:
         # Never send visitor IP addresses to a third-party geolocation service by default.
         return
+    attempted_at = session.get("_region_geo_attempted_at") or 0
+    if time.time() - attempted_at < 1800:
+        return
+    session["_region_geo_attempted_at"] = time.time()
     try:
         response = requests.get(endpoint.replace('{ip}', ip), timeout=(0.6, 1.4), headers={"User-Agent": "TrudVsem/1.0"})
         if response.status_code != 200:
@@ -75,8 +79,10 @@ def detect_region(request):
         if city:
             session["active_city_slug"] = city.slug
             session["_region_auto_detected"] = True
+            session["_region_geo_checked"] = True
+            session.pop("_region_geo_attempted_at", None)
     except (requests.RequestException, ValueError, TypeError):
-        logger.info("IP geolocation unavailable; user can choose city manually", exc_info=True)
+        logger.info("IP geolocation unavailable; city detection will retry later", exc_info=True)
 
 
 class AutoRegionMiddleware:
