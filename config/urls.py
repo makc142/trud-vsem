@@ -6,7 +6,7 @@ urlpatterns = [
  path('catalog/', views.catalog, name='catalog'), path('region/select/', views.select_region, name='select_region'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
  path('listing/<int:pk>/', views.listing_detail, name='listing_detail'), path('create/', views.create_listing, name='create_listing'),
  path('employer/<int:user_id>/', views.employer_profile, name='employer_profile'),
- path('dashboard/', views.dashboard, name='dashboard'), path('register/', views.register, name='register'),
+ path('dashboard/', views.dashboard, name='dashboard'), path('profile/candidate/edit/', views.edit_candidate_profile, name='edit_candidate_profile'), path('candidate/<int:user_id>/', views.candidate_profile, name='candidate_profile'), path('register/', views.register, name='register'),
  path('login/', views.login_view, name='login'), path('logout/', views.logout_view, name='logout'),
  path('legal/terms/', views.terms, name='terms'), path('legal/privacy/', views.privacy, name='privacy'),
  path('pricing/', views.pricing, name='pricing'), path('go/<int:pk>/', views.go_referral, name='go_referral'), path('listing/<int:pk>/comment/', views.add_comment, name='add_comment'),
