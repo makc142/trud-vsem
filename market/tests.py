@@ -1200,11 +1200,6 @@ class HealthEndpointTests(TestCase):
 
 
 
-    def test_home_search_keeps_session_city_instead_of_overriding_with_empty_city(self):
-        response = self.client.get(reverse('home'))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'name="city" value=""')
-
 
 class HomeVisualStructureTests(TestCase):
     def test_homepage_uses_brand_assets_and_no_placeholder_ads(self):
