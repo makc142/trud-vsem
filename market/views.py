@@ -3,14 +3,14 @@ from django.contrib.auth import login,authenticate,logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.db.models import Q, Avg
 from django.http import JsonResponse
 from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.utils import timezone
 import re
-from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage
-from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm
+from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick,Application,CandidateProfile,ApplicationMessage,Review
+from .forms import RegisterForm,ListingForm,CommentForm,ApplicationForm,CandidateProfileForm,ApplicationMessageForm,ReviewForm
 
 def _city_listings(qs, city):
     if city:
@@ -166,9 +166,15 @@ def update_application_status(request, application_id):
     if request.method!='POST':
         return redirect('dashboard')
     new_status=request.POST.get('status','')
-    allowed={value for value,label in Application.STATUS}
-    if new_status not in allowed:
-        messages.error(request,'Недопустимый статус отклика.')
+    transitions={
+        'new':{'viewed','accepted','rejected'},
+        'viewed':{'accepted','rejected'},
+        'accepted':{'completed','rejected'},
+        'rejected':set(),
+        'completed':set(),
+    }
+    if new_status not in transitions.get(application.status,set()):
+        messages.error(request,'Такой переход статуса недоступен. Завершить сотрудничество можно после приглашения кандидата.')
     else:
         application.status=new_status
         application.save(update_fields=['status','updated_at'])
@@ -183,8 +189,13 @@ def employer_profile(request,user_id):
         page_obj=paginator.page(request.GET.get('page',1))
     except (PageNotAnInteger,EmptyPage):
         page_obj=paginator.page(1)
+    reviews=Review.objects.filter(reviewee=employer,is_published=True).select_related('reviewer','application__listing')
+    rating=reviews.aggregate(value=Avg('rating'))['value']
     return render(request,'market/employer.html',{
         'employer':employer,
+        'reviews':reviews[:10],
+        'average_rating':rating,
+        'review_count':reviews.count(),
         'listings':page_obj.object_list,
         'page_obj':page_obj,
         'listing_count':listings.count(),
@@ -231,6 +242,37 @@ def profession_suggestions(request):
         if len(results)>=12:
             break
     return JsonResponse({'results':results})
+
+
+@login_required
+def submit_review(request, application_id):
+    application=get_object_or_404(
+        Application.objects.select_related('listing','listing__author','applicant').filter(
+            Q(listing__author=request.user) | Q(applicant=request.user)
+        ),
+        pk=application_id,
+        status='completed',
+    )
+    if application.applicant_id==request.user.id:
+        reviewee=application.listing.author
+    else:
+        reviewee=application.applicant
+    existing=Review.objects.filter(application=application,reviewer=request.user).first()
+    if existing:
+        messages.info(request,'Вы уже оставили отзыв по этому сотрудничеству.')
+        return redirect('application_conversation',application_id=application.pk)
+    form=ReviewForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        Review.objects.create(
+            application=application,
+            reviewer=request.user,
+            reviewee=reviewee,
+            rating=form.cleaned_data['rating'],
+            body=form.cleaned_data['body'].strip(),
+        )
+        messages.success(request,'Отзыв отправлен на проверку. После модерации он появится в профиле.')
+        return redirect('application_conversation',application_id=application.pk)
+    return render(request,'market/review_form.html',{'form':form,'application':application,'reviewee':reviewee})
 
 
 @login_required
@@ -284,13 +326,15 @@ def application_conversation(request, application_id):
         application.status='viewed'
         application.save(update_fields=['status','updated_at'])
     thread_messages=application.messages.select_related('sender').all()
-    initial_message=application.message or ''
+    initial_message=application.message if not thread_messages.exists() else ''
+    my_review=application.reviews.filter(reviewer=request.user).first()
     other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
     return render(request,'market/conversation.html',{
         'application':application,
         'thread_messages':thread_messages,
         'initial_message':initial_message,
         'other_user':other_user,
+        'my_review':my_review,
         'form':form,
     })
 
@@ -323,7 +367,9 @@ def edit_candidate_profile(request):
 
 def candidate_profile(request,user_id):
     profile=get_object_or_404(CandidateProfile.objects.select_related('user','city'),user_id=user_id,public=True,user__is_active=True)
-    return render(request,'market/candidate_profile.html',{'profile':profile})
+    reviews=Review.objects.filter(reviewee=profile.user,is_published=True).select_related('reviewer','application__listing')
+    rating=reviews.aggregate(value=Avg('rating'))['value']
+    return render(request,'market/candidate_profile.html',{'profile':profile,'reviews':reviews[:10],'average_rating':rating,'review_count':reviews.count()})
 
 def _safe_next(request, fallback='dashboard'):
     target=request.POST.get('next') or request.GET.get('next') or ''
