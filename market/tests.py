@@ -171,6 +171,16 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response, 'Вся Россия')
         self.assertContains(response, 'Пермь и Казань')
 
+    def test_catalog_paginates_and_keeps_search_filters(self):
+        for index in range(22):
+            Listing.objects.create(author=self.user, kind='job', title=f'Вакансия {index}', description='Проверка каталога', city=self.city, status='published')
+        response = self.client.get('/catalog/?city=perm&kind=job&q=Вакансия&page=2')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['page_obj'].number, 2)
+        self.assertEqual(response.context['page_obj'].paginator.count, 22)
+        self.assertIn('city=perm', response.context['query_string'])
+        self.assertIn('kind=job', response.context['query_string'])
+
     def test_logout_requires_post(self):
         client = Client()
         client.force_login(self.user)
