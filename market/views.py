@@ -192,7 +192,7 @@ def create_listing(request):
     form=ListingForm(request.POST or None, initial={'city': active_city.pk if active_city else None,'kind':request.GET.get('kind',''),'category_ref':request.GET.get('profession','')})
     if request.method=='POST' and form.is_valid():
         obj=form.save(commit=False); obj.author=request.user; obj.status='moderation'; obj.platforms=form.cleaned_data.get('platforms', []);
-        obj.category=form.cleaned_data.get('profession_text') or (obj.category_ref.name if obj.category_ref_id else 'Другое')
+        obj.category=obj.category_ref.name if obj.category_ref_id else form.cleaned_data.get('profession_text','Другое')
 
         if obj.pricing_plan_id and obj.pricing_plan.price > 0:
             messages.error(request,'Оплата тарифов пока не подключена. Выберите бесплатное размещение или дождитесь активации оплаты.')
