@@ -6,7 +6,7 @@ import django.db.models.deletion
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('market', '0006_favorite'),
+        ('market', '0007_notification'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
