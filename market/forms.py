@@ -64,7 +64,7 @@ class ApplicationForm(forms.ModelForm):
         model=Application
         fields=['message']
         labels={'message':'Сопроводительное сообщение'}
-        widgets={'message':forms.Textarea(attrs={'rows':4,'placeholder':'Расскажите о своём опыте и почему вам подходит эта работа...'})}
+        widgets={'message':forms.Textarea(attrs={'rows':4,'placeholder':'Опишите, какая помощь вам нужна или почему вы подходите для этой задачи...'})}
 
 
 class CandidateProfileForm(forms.ModelForm):
