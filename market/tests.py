@@ -199,6 +199,14 @@ class PlatformSmokeTests(TestCase):
         with patch.dict('os.environ', {}, clear=True):
             self.assertIsNone(send_publication(publication))
 
+    def test_catalog_all_cities_option_overrides_saved_region(self):
+        kazan = City.objects.create(name='Казань', region='Республика Татарстан', slug='kazan')
+        Listing.objects.create(author=self.user, kind='job', title='Казанская вакансия', description='Работа', city=kazan, status='published')
+        self.client.post(reverse('select_region'), {'city': self.city.slug, 'next': '/catalog/'})
+        response = self.client.get('/catalog/?city=')
+        self.assertContains(response, 'Казанская вакансия')
+        self.assertContains(response, 'Устранить протечку')
+
     def test_logout_requires_post(self):
         client = Client()
         client.force_login(self.user)
