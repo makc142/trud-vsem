@@ -7,7 +7,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, ListingReport
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage, Review, Payment, PricingPlan, Favorite, Notification, ListingReport
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from market.payment_gateway import PaymentGatewayNotConfigured
@@ -747,3 +747,53 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get(reverse('report_listing',args=[self.listing.pk]))
         self.assertEqual(response.status_code,302)
         self.assertIn('/login/',response.url)
+
+
+    def test_application_creates_notification_for_listing_owner(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Отклик с уведомлением',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='notify_candidate',password='StrongPass123!')
+        self.client.force_login(candidate)
+        self.client.post(reverse('apply_to_listing',args=[job.pk]),{'message':'Готов выйти'})
+        notification=Notification.objects.get(user=self.user)
+        self.assertEqual(notification.title,'Новый отклик')
+        self.assertIn('Отклик с уведомлением',notification.body)
+        self.assertIn('/messages/',notification.url)
+
+    def test_application_status_change_notifies_applicant(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Статус с уведомлением',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='status_notify',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        self.client.force_login(self.user)
+        self.client.post(reverse('update_application_status',args=[application.pk]),{'status':'accepted'})
+        notification=Notification.objects.get(user=candidate)
+        self.assertEqual(notification.title,'Изменился статус отклика')
+        self.assertIn('Приглашён',notification.body)
+
+    def test_new_chat_message_notifies_other_participant(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Чат с уведомлением',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='chat_notify',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        self.client.force_login(candidate)
+        self.client.post(reverse('application_conversation',args=[application.pk]),{'body':'Здравствуйте'})
+        notification=Notification.objects.get(user=self.user)
+        self.assertEqual(notification.title,'Новое сообщение')
+
+    def test_notification_open_marks_read_and_only_owner_can_open(self):
+        notification=Notification.objects.create(user=self.user,title='Тест',body='Проверка',url=reverse('dashboard'))
+        stranger=User.objects.create_user(username='notification_stranger',password='StrongPass123!')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse('open_notification',args=[notification.pk])).status_code,404)
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('open_notification',args=[notification.pk]))
+        self.assertRedirects(response,reverse('dashboard'))
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+    def test_mark_all_notifications_read_is_post_only(self):
+        Notification.objects.create(user=self.user,title='Первое')
+        Notification.objects.create(user=self.user,title='Второе')
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('mark_notifications_read')).status_code,405)
+        response=self.client.post(reverse('mark_notifications_read'))
+        self.assertRedirects(response,reverse('my_notifications'))
+        self.assertFalse(Notification.objects.filter(user=self.user,is_read=False).exists())
