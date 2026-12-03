@@ -4,7 +4,7 @@
   <p><b>Объявление:</b> {% if payment.listing %}{{ payment.listing.title }}{% else %}Дополнительная услуга{% endif %}</p>
   <p><b>Тариф:</b> {{ payment.plan.title|default:'Размещение' }}</p>
   <p><b>Сумма:</b> {{ payment.amount }} ₽</p>
-  <p><b>Статус:</b> <span class="status-pill">{{ payment.get_status_display|default:payment.status }}</span></p>
+  <p><b>Статус:</b> <span class="status-pill">{% if payment.status == 'pending' %}Ожидает оплаты{% elif payment.status == 'succeeded' %}Оплачен{% elif payment.status == 'canceled' %}Отменён{% else %}{{ payment.status }}{% endif %}</span></p>
   {% if payment.status == 'succeeded' %}
     <div class="success-note">Оплата подтверждена. Объявление отправлено на модерацию. После одобрения оно появится на сайте и попадёт в очередь публикации.</div>
     <a class="button" href="{% url 'dashboard' %}">Перейти в кабинет</a>
