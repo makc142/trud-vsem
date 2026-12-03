@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q
 from django.http import JsonResponse
+from django.urls import reverse
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from .models import Listing,City,PartnerProgram,ReferralLink,Publication,Category,PricingPlan,BannerAd,ReferralClick
 from .forms import RegisterForm,ListingForm,CommentForm
@@ -27,6 +28,10 @@ def select_region(request):
         target = request.POST.get('next', '')
         if not target.startswith('/') or target.startswith('//'):
             target = '/'
+        if target.startswith('/city/'):
+            selected = City.objects.filter(slug=request.session.get('active_city_slug', ''), is_active=True).first()
+            if selected:
+                target = reverse('city', kwargs={'slug': selected.slug})
         return redirect(target)
     return redirect('home')
 
