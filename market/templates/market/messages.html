@@ -9,4 +9,6 @@
   <a class="textlink" href="{% url 'application_conversation' item.application.pk %}">Открыть переписку →</a>
 </article>
 {% empty %}<div class="empty">Пока нет переписок. Откликнитесь на вакансию или дождитесь первого отклика на ваше объявление.</div>{% endfor %}
-</div></section>{% endblock %}
+</div>
+{% if page_obj.paginator.num_pages > 1 %}<nav class="pagination">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Далее →</a>{% endif %}</nav>{% endif %}
+</section>{% endblock %}
