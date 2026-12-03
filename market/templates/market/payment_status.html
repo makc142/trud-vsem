@@ -1,4 +1,4 @@
-{% extends 'market/base.html' %}{% block content %}
+{% extends 'market/base.html' %}{% block robots_meta %}noindex,nofollow{% endblock %}{% block content %}
 <section class="formpage narrow"><div class="eyebrow">ОПЛАТА РАЗМЕЩЕНИЯ</div><h1>Платёж №{{ payment.pk }}</h1>
 <div class="payment-card">
   <p><b>Объявление:</b> {% if payment.listing %}{{ payment.listing.title }}{% else %}Дополнительная услуга{% endif %}</p>
