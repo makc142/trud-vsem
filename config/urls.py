@@ -1,7 +1,11 @@
 from django.contrib import admin
 from django.urls import path
+from django.contrib.sitemaps.views import sitemap
+from market.sitemaps import StaticSitemap, CitySitemap, CategorySitemap, ListingSitemap
 from market import views
-urlpatterns = [
+sitemaps={'static':StaticSitemap,'cities':CitySitemap,'categories':CategorySitemap,'listings':ListingSitemap}
+
+urlpatterns = [path('sitemap.xml',sitemap,{'sitemaps':sitemaps},name='sitemap'),path('robots.txt',views.robots_txt,name='robots_txt'),
  path('admin/', admin.site.urls), path('health/', views.health, name='health'), path('', views.home, name='home'),
  path('catalog/', views.catalog, name='catalog'), path('api/professions/', views.profession_suggestions, name='profession_suggestions'), path('region/select/', views.select_region, name='select_region'), path('region/detect/', views.detect_city, name='detect_city'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
  path('listing/<int:pk>/', views.listing_detail, name='listing_detail'), path('create/', views.create_listing, name='create_listing'),
