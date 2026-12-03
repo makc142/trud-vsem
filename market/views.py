@@ -231,7 +231,15 @@ def category_path_page(request, category_path):
     parts = [part for part in category_path.strip('/').split('/') if part]
     if not parts:
         return redirect('catalog')
-    category = get_object_or_404(Category, slug=parts[-1], is_active=True)
+    parent = None
+    category = None
+    for segment in parts:
+        candidates = Category.objects.filter(parent=parent, is_active=True).select_related('parent')
+        category = next((item for item in candidates if item.url_segment == segment), None)
+        if category is None:
+            from django.http import Http404
+            raise Http404
+        parent = category
     if category.url_path != '/'.join(parts):
         return redirect('category_path', category_path=category.url_path)
     return _render_category_page(request, category)

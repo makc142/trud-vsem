@@ -37,6 +37,30 @@ class BreadcrumbStructuredDataTests(TestCase):
         self.assertEqual(schema['@type'], 'BreadcrumbList')
         self.assertEqual(schema['itemListElement'][-1]['name'], 'Репетиторы')
 
+
+class CategoryHierarchySeoTests(TestCase):
+    def test_category_path_uses_parent_relative_slugs(self):
+        root = Category.objects.create(name='Ремонт', slug='repair-seo')
+        group = Category.objects.create(name='Сантехника', slug='repair-seo-plumbing-seo', parent=root)
+        leaf = Category.objects.create(name='Установка смесителя', slug='repair-seo-plumbing-seo-mixer-seo', parent=group)
+        path = 'repair-seo/plumbing-seo/mixer-seo'
+        response = self.client.get(reverse('category_path', kwargs={'category_path': path}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Установка смесителя')
+        legacy = self.client.get(reverse('category', kwargs={'slug': leaf.slug}))
+        self.assertEqual(legacy.status_code, 302)
+        self.assertEqual(legacy.url, reverse('category_path', kwargs={'category_path': path}))
+
+    def test_catalog_page_exposes_all_sections_and_deep_links(self):
+        root = Category.objects.create(name='Работа', slug='work-seo')
+        group = Category.objects.create(name='Логистика', slug='work-seo-logistics', parent=root)
+        leaf = Category.objects.create(name='Водитель погрузчика', slug='work-seo-logistics-forklift', parent=group)
+        response = self.client.get(reverse('catalog'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Все направления: Работа')
+        self.assertContains(response, 'Водитель погрузчика')
+        self.assertContains(response, reverse('category_path', kwargs={'category_path': leaf.url_path}))
+
 class JobPostingStructuredDataTests(TestCase):
     def test_public_job_page_includes_safe_jobposting_json_ld(self):
         city = City.objects.create(name='Пермь', region='Пермский край', slug='perm-seo')

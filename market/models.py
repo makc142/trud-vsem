@@ -26,11 +26,19 @@ class Category(models.Model):
     def __str__(self):
         return f'{self.parent.name} → {self.name}' if self.parent_id else self.name
     @property
+    def url_segment(self):
+        if self.parent_id:
+            prefix = self.parent.slug + '-'
+            if self.slug.startswith(prefix):
+                return self.slug[len(prefix):]
+        return self.slug
+
+    @property
     def url_path(self):
-        parts = [self.slug]
-        node = self.parent
+        parts = []
+        node = self
         while node is not None:
-            parts.append(node.slug)
+            parts.append(node.url_segment)
             node = node.parent
         return '/'.join(reversed(parts))
 
