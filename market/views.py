@@ -563,7 +563,7 @@ def health(request):
 
 def robots_txt(request):
     site_url=os.getenv('SITE_URL',request.build_absolute_uri('/').rstrip('/')).rstrip('/')
-    body='\\n'.join([
+    body='\n'.join([
         'User-agent: *',
         'Disallow: /admin/',
         'Disallow: /dashboard/',
