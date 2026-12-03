@@ -154,3 +154,87 @@
 .category-breadcrumbs a{color:inherit;text-decoration:none}
 .category-breadcrumbs a:last-child{color:var(--ink,#172033);font-weight:700}
 @media(max-width:680px){.tv-home-catalog-groups{grid-template-columns:1fr;padding:0 15px 16px}.tv-home-catalog .category-accordion>summary{padding:15px;align-items:flex-start;flex-direction:column;gap:5px}}
+
+
+/* Brand refresh, city picker, responsive search and catalogue */
+.top{height:74px;gap:clamp(14px,2.2vw,34px);justify-content:space-between;padding-left:max(calc((100% - 1180px)/2),20px);padding-right:max(calc((100% - 1180px)/2),20px)}
+.brand{gap:10px;font-size:22px;letter-spacing:-1px;color:#143b2c;flex-shrink:0}
+.brand-symbol{width:39px;height:39px;display:block;filter:drop-shadow(0 5px 10px #0e68432c)}
+.brand-word{font-weight:900;color:#183b2c;white-space:nowrap}
+.brand-word>span{color:#2c9860}
+.top nav{flex:1;justify-content:center;gap:clamp(15px,2.4vw,32px)}
+.top nav a{font-size:13px;font-weight:750}
+.topactions{flex-shrink:0;gap:16px}
+.topactions .button.small{display:none!important}
+.region-trigger{order:initial;min-width:0;max-width:210px;flex-shrink:0;padding:9px 12px;border:1px solid #e3ece5;background:#f8fbf8;border-radius:12px}
+.region-trigger-copy{min-width:0}
+.region-trigger-copy strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.region-pin{font-size:17px}
+.region-chevron{margin-left:4px}
+.tv-search-wrap{width:min(1180px,100%);margin:24px auto 0;padding:0 24px;position:relative;z-index:2}
+.tv-search{width:100%;max-width:100%;min-width:0;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 10px 9px 18px;overflow:hidden}
+.tv-search-icon{display:grid;place-items:center;line-height:1}
+.tv-search input{display:block;width:100%;min-width:0;max-width:100%;height:44px;padding:0;font-size:14px}
+.tv-search button{min-width:112px;white-space:nowrap;padding:13px 22px}
+.tv-search-hint{margin:10px 4px 0}
+.tv-project-promo{width:min(1180px,100%);margin:32px auto 0;padding:0 24px;position:relative}
+.tv-project-promo>img{display:block;width:100%;height:auto;aspect-ratio:1440/420;object-fit:cover;border-radius:22px;box-shadow:0 18px 48px #123b261b}
+.tv-promo-cta{position:absolute;right:52px;bottom:40px;padding:13px 18px;border-radius:12px;background:#fff;color:#155a3c;font-size:12px;font-weight:900;box-shadow:0 8px 25px #062d1d30}
+.tv-promo-cta span{margin-left:10px}
+.tv-social-card{width:275px;right:-5px;bottom:2px;transform:rotate(2deg)}
+.tv-social-icons{display:flex;gap:9px;margin:13px 0 2px}
+.tv-social-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:11px;box-shadow:0 4px 10px #112c1c18}
+.tv-social-icon svg{width:22px;height:22px;fill:#fff}
+.social-vk{background:#477fc4}.social-ok{background:#ed8b26}.social-max{background:#2784df}.social-tg{background:#36a4d5}.social-zen{background:#242424}
+.tv-network-card.tv-social-card:after{content:"";display:none}
+.tv-home-catalog-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px 16px}
+.tv-home-subgroup{background:#f8faf8;border-color:#e8eee9;min-width:0}
+.tv-home-subgroup>summary{padding:12px 14px;font-size:13px}
+.tv-home-subgroup .category-links{padding:0 12px 13px}
+.tv-home-subgroup .category-links a{font-size:11px}
+.tv-specialists-link{flex-basis:100%;background:#eef7f0!important;border-color:#d6e9db!important;color:#176b4b!important;font-weight:800!important}
+.tv-home-leaf{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border:1px solid #e8eee9;border-radius:10px;background:#f8faf8;font-size:13px;font-weight:700}
+.tv-home-leaf span{color:#248554}
+.category-specialties .compact-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+.category-specialties .category-links{padding:12px 14px 15px}
+.category-specialties .tv-specialists-link{margin-top:5px}
+.tv-rsya-section{min-height:0}
+.tv-rsya-unit{width:100%;max-width:100%;overflow:hidden}
+.tv-rsya-unit iframe,.tv-rsya-unit img{max-width:100%}
+.tv-ad-banner{border:0;background:transparent;min-height:0}
+.tv-ad-banner img{max-height:220px;border-radius:14px}
+@media(max-width:850px){
+ .top{height:auto;min-height:68px;flex-wrap:nowrap;gap:12px;padding:9px 16px}
+ .top nav{display:none}
+ .region-trigger{order:initial;flex:0 1 auto;max-width:180px;margin-left:auto}
+ .topactions{margin-left:0}
+ .topactions .mutedlink{display:inline-flex}
+ .tv-search-wrap{margin-top:20px;padding:0 18px}
+ .tv-project-promo{padding:0 18px;margin-top:25px}
+ .tv-promo-cta{right:34px;bottom:28px}
+}
+@media(max-width:600px){
+ .top{min-height:64px;gap:9px;padding:8px 12px}
+ .brand{font-size:18px;gap:7px}
+ .brand-symbol{width:33px;height:33px}
+ .region-trigger{max-width:140px;padding:7px 8px;gap:6px}
+ .region-trigger-copy strong{font-size:11px;max-width:90px}
+ .region-pin{font-size:15px}
+ .region-chevron{font-size:13px}
+ .topactions{gap:8px}
+ .topactions .mutedlink{font-size:11px}
+ .logoutform{display:none}
+ .tv-search-wrap{padding:0 14px;margin-top:17px}
+ .tv-search{grid-template-columns:22px minmax(0,1fr);gap:7px;padding:7px 8px}
+ .tv-search-icon{font-size:20px}
+ .tv-search input{height:42px;font-size:11px}
+ .tv-search button{grid-column:1/-1;width:100%;min-width:0;padding:11px}
+ .tv-project-promo{padding:0 14px;margin-top:22px}
+ .tv-project-promo>img{border-radius:14px;aspect-ratio:1.55;object-position:center}
+ .tv-promo-cta{right:24px;bottom:22px;padding:9px 11px;font-size:9px}
+ .tv-home-catalog-groups{grid-template-columns:1fr;padding:0 11px 12px}
+ .category-specialties .compact-categories{grid-template-columns:1fr}
+ .tv-social-card{width:220px;right:0;bottom:-4px;padding:12px 13px}
+ .tv-social-icon{width:31px;height:31px}
+ .tv-social-icon svg{width:19px;height:19px}
+}

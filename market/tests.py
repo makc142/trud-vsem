@@ -1197,3 +1197,27 @@ class HealthEndpointTests(TestCase):
         self.assertIn(payload['database_engine'], ('sqlite', 'postgresql'))
         self.assertEqual(payload['database_is_postgresql'], payload['database_engine'] == 'postgresql')
         self.assertNotIn('persistent_database', payload)
+
+
+class HomeVisualStructureTests(TestCase):
+    def test_homepage_uses_brand_assets_and_no_placeholder_ads(self):
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'market/brand-symbol.svg')
+        self.assertContains(response, 'market/trudvsem-promo.svg')
+        self.assertContains(response, 'social-ok')
+        self.assertContains(response, 'social-max')
+        self.assertContains(response, 'social-zen')
+        self.assertNotContains(response, 'Ваш баннер здесь')
+        self.assertNotContains(response, 'Дзен — через RSS')
+        self.assertNotContains(response, '＋ Разместить')
+
+    def test_home_catalog_has_nested_all_specialties_links(self):
+        root = Category.objects.create(name='Работа', slug='visual-work')
+        group = Category.objects.create(name='Медицина', slug='visual-work-med', parent=root)
+        leaf = Category.objects.create(name='Врач', slug='visual-work-med-doctor', parent=group)
+        response = self.client.get(reverse('home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Все специалисты в данной категории')
+        self.assertContains(response, reverse('category_path', kwargs={'category_path': leaf.url_path}))
+

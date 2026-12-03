@@ -17,8 +17,17 @@
     <small>ВАШЕ ОБЪЯВЛЕНИЕ</small><strong>Создано и отправлено на модерацию</strong>
     <div class="tv-progress"><i></i></div><div class="tv-flow-status">Следующий шаг — публикация</div>
    </div>
-   <div class="tv-network-card"><span class="tv-network-title">Площадки для размещения</span><div class="tv-networks"><span class="net-vk">VK</span><span class="net-ok">OK</span><span class="net-max">MAX</span><span class="net-tg">TG</span><span class="net-zen">Дзен</span></div><small>VK, OK, MAX и Telegram — напрямую. Дзен — через RSS, если сайт допущен площадкой</small></div>
-   <div class="tv-glow"></div>
+   <div class="tv-network-card tv-social-card">
+    <span class="tv-network-title">ТрудВсем в соцсетях</span>
+    <div class="tv-social-icons" aria-label="Социальные площадки проекта">
+      <span class="tv-social-icon social-vk" title="ВКонтакте" aria-label="ВКонтакте"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 7.3c.2 5.9 3.1 9.5 8.2 9.5h.3v-3.4c1.9.2 3.3 1.6 3.9 3.4h3.2c-.9-3-2.6-4.5-3.7-5.1 1.1-.7 2.5-2.4 3.1-4.4h-3c-.6 1.9-2.1 3.6-3.5 3.8V7.3h-3v6.7c-1.5-.4-3.4-2.2-3.5-6.7z"/></svg></span>
+      <span class="tv-social-icon social-ok" title="Одноклассники" aria-label="Одноклассники"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2m0 2.7a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8M7.1 12.9a1.3 1.3 0 0 0-1.8.2 1.3 1.3 0 0 0 .2 1.8 9.4 9.4 0 0 0 3.9 1.8l-2.5 2.5a1.3 1.3 0 0 0 1.8 1.8l3.3-3.3 3.3 3.3a1.3 1.3 0 0 0 1.8-1.8l-2.5-2.5a9.4 9.4 0 0 0 3.9-1.8 1.3 1.3 0 0 0-1.6-2 6.7 6.7 0 0 1-9.8 0"/></svg></span>
+      <span class="tv-social-icon social-max" title="MAX" aria-label="MAX"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v8a3.5 3.5 0 0 1-3.5 3.5H11l-4.8 4v-4.1A3.5 3.5 0 0 1 4 13.5z"/><path d="M8 7.2h2.1l1.9 2.4 1.9-2.4H16v6.2h-2v-3.2L12 12.5l-2-2.3v3.2H8z" fill="#fff"/></svg></span>
+      <span class="tv-social-icon social-tg" title="Telegram" aria-label="Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 4.2-3.2 15.1c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.2-8.3c.4-.4-.1-.6-.6-.2L5.7 12.9.8 11.4c-1.1-.3-1.1-1 .2-1.5L20 2.5c.9-.3 1.7.2 1.4 1.7"/></svg></span>
+      <span class="tv-social-icon social-zen" title="Дзен" aria-label="Дзен"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2.5c-.2 4.2-.6 6.2-2 7.6S5.7 12 1.5 12.2v-.4c4.2.2 6.1.6 7.5 2s1.8 3.4 2 7.7h.5c.2-4.3.6-6.3 2-7.7s3.3-1.8 7.5-2v.4c-4.2-.2-6.1-.6-7.5-2s-1.8-3.4-2-7.7z"/></svg></span>
+    </div>
+  </div>
+  <div class="tv-glow"></div>
   </div>
  </div>
 </section>
@@ -26,6 +35,7 @@
  <form class="tv-search" action="{% url 'catalog' %}" method="get"><span class="tv-search-icon">⌕</span><input name="q" type="search" placeholder="Кого ищете или какую услугу хотите найти?" aria-label="Поиск по профессии, услуге или заданию"><input type="hidden" name="city" value="{{ active_city.slug }}"><button type="submit">Найти</button></form>
  <div class="tv-search-hint">Пишите профессию или услугу своими словами — выбирать только из списка не нужно</div>
 </section>
+<section class="tv-project-promo" aria-label="Видео о проекте ТрудВсем"><img src="{% static 'market/trudvsem-promo.svg' %}" alt="ТрудВсем — работа, подработка и услуги рядом"><a href="{% url 'catalog' %}" class="tv-promo-cta">Найти своё направление <span>→</span></a></section>
 <section class="tv-post-section">
  <div class="tv-section-heading"><div><span class="tv-label">РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ</span><h2>Что вы хотите предложить?</h2></div><p>Выберите формат — дальше будет короткая и понятная форма.</p></div>
  <div class="tv-post-grid">
@@ -34,28 +44,24 @@
   <a class="tv-post-card tv-service" href="{% url 'create_listing' %}?kind=service"><span class="tv-post-icon">✳</span><span><b>Свои услуги</b><small>Найти клиентов</small></span><i>→</i></a>
  </div>
 </section>
-<section class="tv-ad-section">
+{% if banners_top %}<section class="tv-ad-section tv-rsya-section" aria-label="Реклама">
  {% for banner in banners_top %}
-  {% if banner.target_url %}<a class="tv-ad-banner" href="{{ banner.target_url }}" target="_blank" rel="sponsored noopener">{% else %}<div class="tv-ad-banner">{% endif %}
-   {% if banner.image %}<img src="{{ banner.image }}" alt="{{ banner.title }}">{% else %}<span class="tv-ad-copy"><small>РЕКЛАМА</small><b>{{ banner.title }}</b><i>{{ banner.advertiser }}</i></span>{% endif %}
-  {% if banner.target_url %}</a>{% else %}</div>{% endif %}
- {% empty %}<div class="tv-ad-placeholder"><span>РЕКЛАМА</span><div><b>Место для вашего бренда</b><small>Баннерная реклама на аудиторию выбранного региона</small></div><i>ТрудВсем</i></div>{% endfor %}
-</section>
+  {% if banner.html_code %}<div class="tv-rsya-unit">{{ banner.html_code|safe }}</div>{% elif banner.image %}<a class="tv-ad-banner" href="{{ banner.target_url }}" target="_blank" rel="sponsored noopener"><img src="{{ banner.image }}" alt="{{ banner.title }}"></a>{% endif %}
+ {% endfor %}
+</section>{% endif %}
 <section class="tv-catalog-section">
  <div class="tv-section-heading"><div><span class="tv-label">КАТАЛОГ</span><h2>Найдите своё направление</h2></div><a class="tv-all-link" href="{% url 'catalog' %}">Весь каталог <span>→</span></a></div>
- <div class="compact-categories tv-home-catalog">{% for parent in categories %}<details class="category-accordion"><summary><strong>{{ parent.name }}</strong><span>Все направления · {{ parent.children.count }} разделов</span></summary><div class="tv-home-catalog-groups">{% for group in parent.children.all %}<div class="tv-home-catalog-group"><a class="tv-catalog-group-title" href="{% url 'category_path' group.url_path %}">{{ group.name }} <span>→</span></a><div class="category-links">{% for leaf in group.children.all %}<a href="{% url 'category_path' leaf.url_path %}">{{ leaf.name }}</a>{% endfor %}</div></div>{% endfor %}<a class="tv-all-link" href="{% url 'category_path' parent.url_path %}">Все направления: {{ parent.name }} →</a></div></details>{% endfor %}</div>
+ <div class="compact-categories tv-home-catalog">{% for parent in categories %}<details class="category-accordion"><summary><strong>{{ parent.name }}</strong><span>Все <b>·</b> {{ parent.children.all|length }} разделов</span></summary><div class="tv-home-catalog-groups">{% for group in parent.children.all %}{% if group.children.all %}<details class="category-subgroup tv-home-subgroup"><summary><strong>{{ group.name }}</strong><span>Все · {{ group.children.all|length }} специализаций</span></summary><div class="category-links">{% for leaf in group.children.all %}<a href="{% url 'category_path' leaf.url_path %}">{{ leaf.name }}</a>{% endfor %}<a class="tv-specialists-link" href="{% url 'candidate_directory' %}?q={{ group.name|urlencode }}">Все специалисты в данной категории →</a></div></details>{% else %}<a class="tv-home-leaf" href="{% url 'category_path' group.url_path %}">{{ group.name }} <span>→</span></a>{% endif %}{% endfor %}<a class="tv-all-link" href="{% url 'category_path' parent.url_path %}">Все предложения в разделе «{{ parent.name }}» →</a></div></details>{% endfor %}</div>
 </section>
 <section class="tv-publish-band">
  <div class="tv-publish-copy"><span class="tv-label">ОДНО ОБЪЯВЛЕНИЕ — НЕСКОЛЬКО ПЛОЩАДОК</span><h2>Вы публикуете один раз.<br>Дальше — работа системы.</h2><p>После проверки объявление размещается на сайте и направляется в выбранные подключённые сообщества по городам и регионам.</p></div>
  <div class="tv-publish-steps"><div><b>01</b><span><strong>Заполните форму</strong><small>Пара минут — и готово</small></span></div><div><b>02</b><span><strong>Дождитесь модерации</strong><small>Проверяем каждое объявление</small></span></div><div><b>03</b><span><strong>Получайте отклики</strong><small>На сайте и в подключённых каналах</small></span></div></div>
 </section>
-<section class="tv-ad-section tv-ad-middle">
+{% if banners_middle %}<section class="tv-ad-section tv-ad-middle tv-rsya-section" aria-label="Реклама">
  {% for banner in banners_middle %}
-  {% if banner.target_url %}<a class="tv-ad-banner" href="{{ banner.target_url }}" target="_blank" rel="sponsored noopener">{% else %}<div class="tv-ad-banner">{% endif %}
-   {% if banner.image %}<img src="{{ banner.image }}" alt="{{ banner.title }}">{% else %}<span class="tv-ad-copy"><small>РЕКЛАМА</small><b>{{ banner.title }}</b><i>{{ banner.advertiser }}</i></span>{% endif %}
-  {% if banner.target_url %}</a>{% else %}</div>{% endif %}
- {% empty %}<div class="tv-ad-placeholder tv-ad-placeholder-slim"><span>РЕКЛАМА</span><div><b>Ваш баннер здесь</b><small>Рекламные места для компаний и местных сервисов</small></div><i>ТрудВсем</i></div>{% endfor %}
-</section>
+  {% if banner.html_code %}<div class="tv-rsya-unit">{{ banner.html_code|safe }}</div>{% elif banner.image %}<a class="tv-ad-banner" href="{{ banner.target_url }}" target="_blank" rel="sponsored noopener"><img src="{{ banner.image }}" alt="{{ banner.title }}"></a>{% endif %}
+ {% endfor %}
+</section>{% endif %}
 <section class="tv-latest-section">
  <div class="tv-section-heading"><div><span class="tv-label">СВЕЖИЕ ПРЕДЛОЖЕНИЯ</span><h2>Актуально{% if active_city %} в {{ active_city.name }}{% endif %}</h2></div><a class="tv-all-link" href="{% url 'catalog' %}">Все объявления <span>→</span></a></div>
  <div class="listinggrid">{% for item in listings %}<a class="listingcard" href="{% url 'listing_detail' item.pk %}"><div class="listingmeta"><span>{{ item.get_kind_display }}</span><span>{{ item.city.name }}</span></div><h3>{{ item.title }}</h3><p>{{ item.description|truncatechars:105 }}</p><div class="listingbottom"><b>{% if item.salary_from %}от {{ item.salary_from }} ₽{% else %}{{ item.price_text }}{% endif %}</b><span>{{ item.created_at|date:'d.m.Y' }}</span></div></a>{% empty %}<div class="empty">Пока нет опубликованных объявлений в этом разделе.</div>{% endfor %}</div>
