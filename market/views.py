@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment
+from .models import Listing, City, PartnerProgram, ReferralLink, Publication, Category, PricingPlan, BannerAd, ReferralClick, Application, CandidateProfile, ApplicationMessage, Review, Payment, Favorite
 from .forms import RegisterForm, ListingForm, CommentForm, ApplicationForm, CandidateProfileForm, ApplicationMessageForm, ReviewForm
 from .payment_gateway import create_checkout, verify_payment, PaymentGatewayNotConfigured, PaymentGatewayError
 
