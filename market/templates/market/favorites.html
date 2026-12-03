@@ -1,4 +1,4 @@
-{% extends 'market/base.html' %}{% block content %}
+{% extends 'market/base.html' %}{% block robots_meta %}noindex,nofollow{% endblock %}{% block content %}
 <section class="pagehero"><div class="eyebrow">ВАШИ СОХРАНЁННЫЕ ОБЪЯВЛЕНИЯ</div><h1>Избранное</h1><p>Сохраняйте интересные вакансии, задания и услуги, чтобы вернуться к ним позже.</p></section>
 <section class="section"><div class="listinggrid">
 {% for favorite in favorites %}<article class="listingcard"><div class="listingmeta"><span>{{ favorite.listing.get_kind_display }}</span><span>{{ favorite.listing.city.name }}</span></div><h3><a href="{% url 'listing_detail' favorite.listing.pk %}">{{ favorite.listing.title }}</a></h3><p>{{ favorite.listing.description|truncatechars:140 }}</p><div class="listingbottom"><b>{% if favorite.listing.salary_from %}от {{ favorite.listing.salary_from }} ₽{% else %}{{ favorite.listing.price_text }}{% endif %}</b><form method="post" action="{% url 'toggle_favorite' favorite.listing.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="textlink" type="submit">Убрать ♥</button></form></div></article>
