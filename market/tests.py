@@ -213,6 +213,11 @@ class PlatformSmokeTests(TestCase):
         self.assertRedirects(response, reverse('city', args=[kazan.slug]))
         self.assertEqual(self.client.session.get('active_city_slug'), kazan.slug)
 
+    def test_select_all_russia_from_city_page_opens_catalog(self):
+        response = self.client.post(reverse('select_region'), {'city': '', 'next': reverse('city', args=[self.city.slug])})
+        self.assertRedirects(response, reverse('catalog'))
+        self.assertNotIn('active_city_slug', self.client.session)
+
     def test_logout_requires_post(self):
         client = Client()
         client.force_login(self.user)
