@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from django.core.management import call_command
-from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile
+from market.models import City, Category, SocialChannel, Listing, Publication, PartnerProgram, ReferralLink, Comment, Application, CandidateProfile, ApplicationMessage
 from market.distribution import make_hashtag, build_post_text, queue_social_publications
 from market.management.commands.publish_social_queue import send_publication
 from unittest.mock import patch
@@ -426,3 +426,51 @@ class PlatformSmokeTests(TestCase):
         response=self.client.get(reverse('profession_suggestions')+'?q=Уборщик')
         self.assertEqual(response.status_code,200)
         self.assertIn('Уборщик территории',response.json()['results'])
+
+
+    def test_application_message_is_created_from_initial_cover_letter(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Вакансия с перепиской',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='message_candidate',password='StrongPass123!')
+        self.client.force_login(candidate)
+        self.client.post(reverse('apply_to_listing',args=[job.pk]),{'message':'Готов обсудить условия'})
+        application=Application.objects.get(listing=job,applicant=candidate)
+        self.assertTrue(ApplicationMessage.objects.filter(application=application,sender=candidate,body='Готов обсудить условия').exists())
+
+    def test_application_participants_can_message_and_messages_are_marked_read(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Вакансия для диалога',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='chat_candidate',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate,message='Первичный отклик')
+        self.client.force_login(candidate)
+        response=self.client.post(reverse('application_conversation',args=[application.pk]),{'body':'Когда можно приступить?'})
+        self.assertRedirects(response,reverse('application_conversation',args=[application.pk]))
+        sent=ApplicationMessage.objects.get(application=application,body='Когда можно приступить?')
+        self.assertEqual(sent.sender,candidate)
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('application_conversation',args=[application.pk]))
+        self.assertEqual(response.status_code,200)
+        sent.refresh_from_db()
+        self.assertIsNotNone(sent.read_at)
+        self.assertEqual(response.context['application'].status,'viewed')
+        response=self.client.post(reverse('application_conversation',args=[application.pk]),{'body':'Можем начать в понедельник'})
+        self.assertRedirects(response,reverse('application_conversation',args=[application.pk]))
+        self.assertTrue(ApplicationMessage.objects.filter(application=application,sender=self.user,body='Можем начать в понедельник').exists())
+
+    def test_unrelated_user_cannot_open_application_conversation(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Закрытая переписка',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='private_candidate',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        stranger=User.objects.create_user(username='private_stranger',password='StrongPass123!')
+        self.client.force_login(stranger)
+        response=self.client.get(reverse('application_conversation',args=[application.pk]))
+        self.assertEqual(response.status_code,404)
+
+    def test_message_inbox_shows_user_conversations_and_unread_count(self):
+        job=Listing.objects.create(author=self.user,kind='job',title='Сообщения в кабинете',description='Описание',city=self.city,status='published')
+        candidate=User.objects.create_user(username='inbox_candidate',password='StrongPass123!')
+        application=Application.objects.create(listing=job,applicant=candidate)
+        ApplicationMessage.objects.create(application=application,sender=candidate,body='Новое сообщение')
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('my_messages'))
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Сообщения в кабинете')
+        self.assertEqual(response.context['unread_message_count'],1)
