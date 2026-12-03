@@ -12,7 +12,7 @@ class RegisterForm(forms.ModelForm):
         return u
 class ListingForm(forms.ModelForm):
     category_ref=forms.CharField(required=True,label='Профессия или специальность',widget=forms.TextInput(attrs={'list':'profession-suggestions','placeholder':'Начните вводить профессию — можно указать любую','autocomplete':'off','data-profession-autocomplete':'1','data-suggest-url':reverse_lazy('profession_suggestions')}))
-    platforms=forms.MultipleChoiceField(required=False, choices=[('vk','ВКонтакте'),('telegram','Telegram'),('max','MAX'),('ok','Одноклассники'),('zen','Дзен')], widget=forms.CheckboxSelectMultiple, label='Социальные сети для публикации')
+    platforms=forms.MultipleChoiceField(required=False, choices=[('vk','ВКонтакте'),('telegram','Telegram')], widget=forms.CheckboxSelectMultiple, label='Социальные сети для публикации',help_text='Сейчас поддерживаются ВКонтакте и Telegram. Публикация выполняется только в подключённые активные сообщества.')
     class Meta:
         model=Listing
         fields=['kind','title','description','city','category_ref','distribution_scope','target_cities','pricing_plan','platforms','salary_from','salary_to','price_text','schedule','budget','deadline','location_details','contact_name','contact_phone','contact_text','publish_contacts','privacy_consent','anonymous','publish_now','publish_at','partner_program','referral_link']
