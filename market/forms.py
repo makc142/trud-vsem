@@ -28,7 +28,7 @@ class ListingForm(forms.ModelForm):
         cleaned=super().clean()
         profession=(cleaned.get('category_ref') or '').strip()
         cleaned['profession_text']=profession
-        category=Category.objects.filter(name__iexact=profession,is_active=True,children__isnull=True).first() if profession else None
+        category=(Category.objects.filter(pk=int(profession),is_active=True,children__isnull=True).first() if profession.isdigit() else Category.objects.filter(name__iexact=profession,is_active=True,children__isnull=True).first()) if profession else None
         cleaned['category_ref']=category
         kind=cleaned.get('kind')
         if not cleaned.get('privacy_consent'):
