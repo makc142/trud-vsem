@@ -799,25 +799,27 @@ class PlatformSmokeTests(TestCase):
         self.assertFalse(Notification.objects.filter(user=self.user,is_read=False).exists())
 
     def test_login_is_temporarily_locked_after_five_failed_attempts(self):
+        User.objects.create_user(username='lockout_tester', password='StrongPass123!')
         for _ in range(5):
             response = self.client.post(reverse('login'), {
-                'username': 'tester',
+                'username': 'lockout_tester',
                 'password': 'incorrect-password',
             })
             self.assertEqual(response.status_code, 200)
         response = self.client.post(reverse('login'), {
-            'username': 'tester',
+            'username': 'lockout_tester',
             'password': 'incorrect-password',
         })
         self.assertEqual(response.status_code, 429)
 
     def test_successful_login_clears_previous_failed_attempts(self):
+        User.objects.create_user(username='success_tester', password='StrongPass123!')
         self.client.post(reverse('login'), {
-            'username': 'tester',
+            'username': 'success_tester',
             'password': 'incorrect-password',
         })
         response = self.client.post(reverse('login'), {
-            'username': 'tester',
+            'username': 'success_tester',
             'password': 'StrongPass123!',
         })
         self.assertRedirects(response, reverse('dashboard'))
