@@ -281,7 +281,7 @@ def application_conversation(request, application_id):
         application.status='viewed'
         application.save(update_fields=['status','updated_at'])
     thread_messages=application.messages.select_related('sender').all()
-    initial_message=application.message if not thread_messages.exists() else ''
+    initial_message=application.message or ''
     other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
     return render(request,'market/conversation.html',{
         'application':application,
