@@ -140,7 +140,7 @@ class Comment(models.Model):
     def __str__(self): return f'Комментарий к {self.listing_id}'
 
 class Application(models.Model):
-    STATUS=[('new','Новый отклик'),('viewed','Просмотрен'),('accepted','Приглашён'),('rejected','Отклонён')]
+    STATUS=[('new','Новый отклик'),('viewed','Просмотрен'),('accepted','Приглашён'),('rejected','Отклонён'),('completed','Сотрудничество завершено')]
     listing=models.ForeignKey(Listing,on_delete=models.CASCADE,related_name='applications')
     applicant=models.ForeignKey(User,on_delete=models.CASCADE,related_name='job_applications')
     message=models.TextField(max_length=2000,blank=True)
@@ -212,3 +212,22 @@ class ApplicationMessage(models.Model):
         verbose_name_plural='Сообщения переписок'
     def __str__(self):
         return f'Сообщение #{self.pk} к отклику #{self.application_id}'
+
+
+class Review(models.Model):
+    RATING_CHOICES=[(1,'1 — Очень плохо'),(2,'2 — Плохо'),(3,'3 — Нормально'),(4,'4 — Хорошо'),(5,'5 — Отлично')]
+    application=models.ForeignKey(Application,on_delete=models.CASCADE,related_name='reviews')
+    reviewer=models.ForeignKey(User,on_delete=models.CASCADE,related_name='given_reviews')
+    reviewee=models.ForeignKey(User,on_delete=models.CASCADE,related_name='received_reviews')
+    rating=models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    body=models.TextField(max_length=2000,blank=True)
+    is_published=models.BooleanField(default=False,verbose_name='Опубликован после модерации')
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=('-created_at',)
+        constraints=[models.UniqueConstraint(fields=('application','reviewer'),name='unique_review_per_application_user')]
+        indexes=[models.Index(fields=('reviewee','is_published'),name='reviewee_public_idx')]
+        verbose_name='Отзыв'
+        verbose_name_plural='Отзывы'
+    def __str__(self):
+        return f'Отзыв {self.rating}/5: {self.reviewer} → {self.reviewee}'
