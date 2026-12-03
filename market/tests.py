@@ -356,6 +356,30 @@ class PlatformSmokeTests(TestCase):
         post_json.assert_called_once()
         self.assertIn('sendMessage', post_json.call_args.args[0])
 
+    @patch('market.management.commands.publish_social_queue._post_json_body')
+    def test_max_publication_uses_official_bot_api_and_records_message(self, post_json):
+        channel = SocialChannel.objects.create(
+            city=self.city, platform='max', name='Пермь MAX', external_id='987654321',
+            credential_env_key='TEST_MAX_TOKEN', is_active=True,
+        )
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {'TEST_MAX_TOKEN': 'test-max-token'}):
+            post_json.return_value = {'message': {'body': {'mid': 'max-message-123'}}}
+            self.assertEqual(send_publication(publication), 'max-message-123')
+        post_json.assert_called_once()
+        self.assertIn('platform-api2.max.ru/messages?chat_id=987654321', post_json.call_args.args[0])
+        self.assertEqual(post_json.call_args.args[2]['Authorization'], 'test-max-token')
+
+    def test_max_publication_rejects_non_numeric_channel_id(self):
+        channel = SocialChannel.objects.create(
+            city=self.city, platform='max', name='Пермь MAX', external_id='@invalid',
+            credential_env_key='TEST_MAX_TOKEN', is_active=True,
+        )
+        publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')
+        with patch.dict('os.environ', {'TEST_MAX_TOKEN': 'test-max-token'}):
+            with self.assertRaisesRegex(ValueError, 'числовой ID'):
+                send_publication(publication)
+
     def test_social_publication_waits_when_token_is_not_configured(self):
         channel = SocialChannel.objects.create(city=self.city, platform='telegram', name='Пермь', external_id='@perm_jobs', credential_env_key='MISSING_TEST_TOKEN', is_active=True)
         publication = Publication.objects.create(listing=self.listing, channel=channel, post_text='Тестовая публикация')

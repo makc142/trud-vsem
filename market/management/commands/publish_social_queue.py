@@ -17,6 +17,15 @@ def _post_json(url, payload, timeout=15):
         return json.loads(response.read().decode('utf-8'))
 
 
+def _post_json_body(url, payload, headers=None, timeout=15):
+    body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    request_headers = {'Content-Type': 'application/json'}
+    request_headers.update(headers or {})
+    request = Request(url, data=body, headers=request_headers)
+    with urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode('utf-8'))
+
+
 def send_publication(publication):
     channel = publication.channel
     if not channel.external_id:
@@ -64,11 +73,29 @@ def send_publication(publication):
             raise RuntimeError('VK API не вернул идентификатор публикации.')
         return str(post_id)
 
+    if channel.platform == 'max':
+        if len(publication.post_text) > 4000:
+            raise ValueError('Текст превышает лимит MAX в 4000 символов. Сократите описание объявления.')
+        chat_id = channel.external_id.strip()
+        if not re.fullmatch(r'-?[0-9]+', chat_id):
+            raise ValueError('Для MAX укажите числовой ID группового чата или канала.')
+        result = _post_json_body(
+            f'https://platform-api2.max.ru/messages?chat_id={chat_id}',
+            {'text': publication.post_text},
+            {'Authorization': token},
+        )
+        message = result.get('message') or {}
+        body = message.get('body') or {}
+        message_id = body.get('mid') or message.get('mid')
+        if not message_id:
+            raise RuntimeError('MAX API не вернул идентификатор опубликованного сообщения.')
+        return str(message_id)
+
     raise ValueError(f'Автопубликация для платформы "{channel.platform}" пока не реализована.')
 
 
 class Command(BaseCommand):
-    help = 'Отправляет готовые публикации в подключённые группы VK и чаты Telegram.'
+    help = 'Отправляет готовые публикации в подключённые сообщества VK, Telegram и MAX.'
 
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=50)
