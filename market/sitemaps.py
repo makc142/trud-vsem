@@ -1,7 +1,10 @@
 from django.contrib.sitemaps import Sitemap
 from django.urls import reverse
 
-from .models import City, Category, Listing
+from django.contrib.auth import get_user_model
+from .models import City, Category, Listing, CandidateProfile
+
+User=get_user_model()
 
 
 class StaticSitemap(Sitemap):
@@ -49,3 +52,29 @@ class ListingSitemap(Sitemap):
 
     def location(self,item):
         return reverse('listing_detail',kwargs={'pk':item.pk})
+
+
+class CandidateSitemap(Sitemap):
+    changefreq='weekly'
+    priority=0.5
+
+    def items(self):
+        return CandidateProfile.objects.filter(public=True,user__is_active=True).select_related('user')
+
+    def location(self,item):
+        return reverse('candidate_profile',kwargs={'user_id':item.user_id})
+
+    def lastmod(self,item):
+        return item.updated_at
+
+
+class EmployerSitemap(Sitemap):
+    changefreq='weekly'
+    priority=0.5
+
+    def items(self):
+        user_ids=Listing.objects.filter(status='published').values_list('author_id',flat=True).distinct()
+        return User.objects.filter(is_active=True,id__in=user_ids)
+
+    def location(self,item):
+        return reverse('employer_profile',kwargs={'user_id':item.pk})
