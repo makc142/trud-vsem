@@ -448,6 +448,7 @@ class PlatformSmokeTests(TestCase):
         self.client.force_login(self.user)
         response=self.client.get(reverse('application_conversation',args=[application.pk]))
         self.assertEqual(response.status_code,200)
+        self.assertContains(response,'Первичный отклик')
         sent.refresh_from_db()
         self.assertIsNotNone(sent.read_at)
         self.assertEqual(response.context['application'].status,'viewed')
