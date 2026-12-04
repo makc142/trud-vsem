@@ -8,7 +8,8 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.contrib.auth.models import User
-from django.db.models import Q, Avg
+from django.db.models import Q, Avg, Count, Max, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.db import connection, transaction
 from django.http import JsonResponse, HttpResponse
 from django.urls import reverse
@@ -525,26 +526,35 @@ def toggle_favorite(request, listing_id):
 
 @login_required
 def my_messages(request):
+    latest_message = ApplicationMessage.objects.filter(
+        application_id=OuterRef('pk')
+    ).order_by('-created_at', '-pk')
     applications=Application.objects.filter(
         Q(listing__author=request.user) | Q(applicant=request.user)
-    ).select_related('listing','listing__city','listing__author','applicant').order_by('-updated_at')
+    ).select_related('listing','listing__city','listing__author','applicant').annotate(
+        last_message_at=Max('messages__created_at'),
+        last_message_id=Subquery(latest_message.values('pk')[:1]),
+        unread_count=Count(
+            'messages',
+            filter=Q(messages__read_at__isnull=True) & ~Q(messages__sender=request.user),
+            distinct=True,
+        ),
+    ).order_by(Coalesce('last_message_at','updated_at').desc(), '-pk')
     paginator=Paginator(applications,20)
     page_obj=paginator.get_page(request.GET.get('page',1))
+    latest_ids=[item.last_message_id for item in page_obj.object_list if item.last_message_id]
+    latest_messages={
+        item.pk:item for item in ApplicationMessage.objects.filter(pk__in=latest_ids).select_related('sender')
+    }
     conversations=[]
     for application in page_obj.object_list:
-        latest=application.messages.select_related('sender').order_by('-created_at').first()
-        unread=application.messages.filter(read_at__isnull=True).exclude(sender=request.user).count()
         other_user=application.listing.author if application.applicant_id==request.user.id else application.applicant
         conversations.append({
             'application':application,
-            'last_message':latest,
-            'unread_count':unread,
+            'last_message':latest_messages.get(application.last_message_id),
+            'unread_count':application.unread_count,
             'other_user':other_user,
         })
-    conversations.sort(
-        key=lambda item: item['last_message'].created_at if item['last_message'] else item['application'].updated_at,
-        reverse=True,
-    )
     return render(request,'market/messages.html',{'conversations':conversations,'page_obj':page_obj})
 
 
