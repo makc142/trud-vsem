@@ -1205,7 +1205,8 @@ class HomeVisualStructureTests(TestCase):
     def test_homepage_uses_brand_assets_and_no_placeholder_ads(self):
         response = self.client.get(reverse('home'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'class="brand-symbol"')
+        self.assertContains(response, 'class="brand-name"')
+        self.assertNotContains(response, 'tv-brand-mini')
         self.assertContains(response, 'tv-project-promo')
         self.assertContains(response, 'social-ok')
         self.assertContains(response, 'social-max')
