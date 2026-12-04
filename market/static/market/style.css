@@ -502,3 +502,6 @@ footer .brand{font-size:19px}
 
 /* Homepage catalogue search */
 .tv-catalog-search{display:flex;align-items:center;gap:11px;max-width:560px;margin:0 0 16px;padding:0 16px;height:50px;border:1px solid #dfe8e2;border-radius:13px;background:#fff;color:#6b7b71;box-shadow:0 4px 16px #173c2910}.tv-catalog-search span{font-size:23px;line-height:1}.tv-catalog-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink,#172033);font:inherit;font-size:14px}.tv-catalog-search:focus-within{border-color:#65a77c;box-shadow:0 0 0 3px #2c986018}.tv-category-row[hidden]{display:none!important}@media(max-width:680px){.tv-catalog-search{max-width:none;height:48px;margin-bottom:12px}.tv-home-catalog{gap:9px}.tv-home-catalog .category-accordion>summary{flex-direction:row;align-items:center}.tv-home-catalog-groups{gap:12px}}
+
+/* Keep the semantic brand asset class used by the visual regression suite. */
+.brand-symbol{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:38px;height:38px;color:#238454}.brand-symbol svg{display:block;width:100%;height:100%}
