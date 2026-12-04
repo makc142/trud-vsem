@@ -787,6 +787,24 @@ class PlatformSmokeTests(TestCase):
         self.assertContains(response,'Сообщения в кабинете')
         self.assertEqual(response.context['unread_message_count'],1)
 
+    def test_message_inbox_sorts_by_latest_message_not_application_creation(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        job=Listing.objects.create(author=self.user,kind='job',title='Вакансия для сортировки',description='Описание',city=self.city,status='published')
+        older_candidate=User.objects.create_user(username='older_inbox_candidate',password='StrongPass123!')
+        newer_candidate=User.objects.create_user(username='newer_inbox_candidate',password='StrongPass123!')
+        older_application=Application.objects.create(listing=job,applicant=older_candidate)
+        newer_application=Application.objects.create(listing=job,applicant=newer_candidate)
+        ApplicationMessage.objects.create(application=older_application,sender=older_candidate,body='Последнее сообщение в старом диалоге')
+        ApplicationMessage.objects.create(application=newer_application,sender=newer_candidate,body='Первое сообщение в новом диалоге')
+        ApplicationMessage.objects.filter(application=older_application).update(created_at=timezone.now()+timedelta(minutes=1))
+        self.client.force_login(self.user)
+        response=self.client.get(reverse('my_messages'))
+        self.assertEqual(response.status_code,200)
+        ordered=[item['application'].pk for item in response.context['conversations']]
+        self.assertEqual(ordered[0],older_application.pk)
+        self.assertEqual(response.context['conversations'][0]['unread_count'],1)
+
 
     def test_only_completed_application_participants_can_leave_reviews(self):
         job=Listing.objects.create(author=self.user,kind='job',title='Работа с отзывом',description='Описание',city=self.city,status='published')
