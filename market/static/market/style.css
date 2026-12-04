@@ -556,3 +556,12 @@ footer .brand-name span{color:#459568}
  .tv-catalog-section .tv-section-heading{margin-bottom:13px}
  .tv-catalog-section .tv-section-heading h2{max-width:none;font-size:20px}
 }
+/* Mobile promo: use a dedicated tall composition and never crop its text */
+.tv-project-promo picture{display:block;width:100%;line-height:0}
+.tv-project-promo picture>img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center}
+@media(max-width:600px){
+ .tv-project-promo{padding:0 12px!important;margin:16px auto 0!important;overflow:visible!important}
+ .tv-project-promo picture{width:100%;overflow:visible}
+ .tv-project-promo picture>img{width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:750/520!important;object-fit:contain!important;object-position:center!important;border-radius:14px!important;box-shadow:none!important;transform:none!important}
+ .tv-project-promo .tv-promo-cta{position:static!important;display:flex!important;width:max-content;max-width:100%;margin:8px 0 0 auto!important;padding:10px 13px!important;font-size:11px!important;border-radius:10px!important}
+}
