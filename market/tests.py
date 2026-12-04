@@ -358,11 +358,15 @@ class PlatformSmokeTests(TestCase):
         from market.models import ReferralClick
         self.assertTrue(ReferralClick.objects.filter(referral_link=link, city=self.city, source='smoke_test').exists())
 
-    def test_owner_can_submit_draft_for_moderation(self):
+    def test_owner_can_submit_draft_for_moderation_only_with_post(self):
         self.listing.status = 'draft'
         self.listing.save(update_fields=['status'])
         self.client.force_login(self.user)
         response = self.client.get(reverse('publish_listing', args=[self.listing.pk]))
+        self.assertEqual(response.status_code, 405)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.status, 'draft')
+        response = self.client.post(reverse('publish_listing', args=[self.listing.pk]))
         self.assertRedirects(response, reverse('dashboard'))
         self.listing.refresh_from_db()
         self.assertEqual(self.listing.status, 'moderation')
@@ -370,7 +374,7 @@ class PlatformSmokeTests(TestCase):
     def test_user_cannot_submit_another_users_listing(self):
         other = User.objects.create_user(username='other', password='StrongPass123!')
         self.client.force_login(other)
-        response = self.client.get(reverse('publish_listing', args=[self.listing.pk]))
+        response = self.client.post(reverse('publish_listing', args=[self.listing.pk]))
         self.assertEqual(response.status_code, 404)
 
     def test_register_and_login_pages_render(self):
