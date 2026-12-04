@@ -36,7 +36,7 @@
  <form class="tv-search" action="{% url 'catalog' %}" method="get"><span class="tv-search-icon">⌕</span><input name="q" type="search" placeholder="Кого ищете или какую услугу хотите найти?" aria-label="Поиск по профессии, услуге или заданию"><button type="submit">Найти</button></form>
  <div class="tv-search-hint">Пишите профессию или услугу своими словами — выбирать только из списка не нужно</div>
 </section>
-<section class="tv-project-promo" aria-label="Видео о проекте ТрудВсем"><img src="{% static 'market/trudvsem-promo.svg' %}" alt="ТрудВсем — работа, подработка и услуги рядом"><a href="{% url 'catalog' %}" class="tv-promo-cta">Найти своё направление <span>→</span></a></section>
+<section class="tv-project-promo" aria-label="Анимированный баннер проекта ТрудВсем"><picture><source media="(max-width: 600px)" srcset="{% static 'market/trudvsem-promo-mobile.svg' %}"><img src="{% static 'market/trudvsem-promo.svg' %}" alt="ТрудВсем — работа, подработка и услуги рядом"></picture><a href="{% url 'catalog' %}" class="tv-promo-cta">Найти своё направление <span>→</span></a></section>
 <section class="tv-post-section">
  <div class="tv-section-heading"><div><span class="tv-label">РАЗМЕСТИТЬ ОБЪЯВЛЕНИЕ</span><h2>Что вы хотите предложить?</h2></div><p>Выберите формат — дальше будет короткая и понятная форма.</p></div>
  <div class="tv-post-grid">
