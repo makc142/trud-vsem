@@ -565,3 +565,13 @@ footer .brand-name span{color:#459568}
  .tv-project-promo picture>img{width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:750/520!important;object-fit:contain!important;object-position:center!important;border-radius:14px!important;box-shadow:none!important;transform:none!important}
  .tv-project-promo .tv-promo-cta{position:static!important;display:flex!important;width:max-content;max-width:100%;margin:8px 0 0 auto!important;padding:10px 13px!important;font-size:11px!important;border-radius:10px!important}
 }
+
+/* Improve the primary publish action on small screens */
+@media(max-width:600px){
+ .tv-hero-actions .tv-primary{font-size:17px!important;font-weight:800!important;line-height:1.25!important;padding:17px 18px!important;min-height:58px!important}
+ .tv-hero-actions .tv-primary span{font-size:22px!important;margin-left:9px}
+}
+/* Keep mobile promo artwork proportional and its message fully visible */
+@media(max-width:600px){
+ .tv-project-promo picture>img{aspect-ratio:750/420!important;object-fit:contain!important}
+}
