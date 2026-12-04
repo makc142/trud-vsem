@@ -525,3 +525,34 @@ footer .brand{font-size:19px}
  .tv-catalog-section .tv-section-heading h2{max-width:230px;font-size:17px;line-height:1.18}
  .tv-catalog-section .tv-all-link{white-space:nowrap;font-size:11px;align-self:end}
 }
+
+/* Brand wordmark without the rejected T-shaped emblem */
+.top .brand{display:inline-flex;align-items:center;gap:0;text-decoration:none;white-space:nowrap}
+.top .brand-name{display:inline-block;font-size:25px;font-weight:800;letter-spacing:-1.1px;line-height:1;color:#203a2e}
+.top .brand-name span{color:#459568}
+footer .brand-name{font-size:21px;font-weight:800;letter-spacing:-.8px;color:#203a2e}
+footer .brand-name span{color:#459568}
+@media(max-width:600px){.top .brand-name{font-size:20px;letter-spacing:-.8px}}
+/* Profi-style mobile catalogue rows and readable tap targets */
+@media(max-width:700px){
+ .tv-catalog-search{height:48px;margin:0 0 14px;padding:0 14px;border-radius:12px;box-shadow:none}
+ .tv-catalog-search input{font-size:14px}
+ .tv-home-catalog{display:flex;flex-direction:column;gap:0;border-top:1px solid #e8eee9}
+ .tv-category-row{border:0;border-bottom:1px solid #e8eee9;border-radius:0;background:#fff;box-shadow:none;overflow:visible}
+ .tv-category-row>summary{min-height:58px;padding:13px 5px}
+ .tv-category-row>summary strong{font-size:15px;font-weight:750}
+ .tv-category-row>summary:after{content:'⌄'!important;display:block;margin-left:8px;color:#648273;font-size:19px;transform:rotate(-90deg);transition:transform .15s}
+ .tv-category-row[open]>summary:after{content:'⌄'!important;transform:rotate(0)}
+ .tv-category-row>summary .tv-all-control{display:none}
+ .tv-home-catalog-groups{display:flex;flex-direction:column;gap:0;padding:0 0 12px 12px}
+ .tv-home-subgroup{border:0;border-top:1px solid #f0f3f0;background:#fff}
+ .tv-home-subgroup>summary{min-height:48px;padding:12px 8px;font-size:14px}
+ .tv-home-subgroup>summary strong{font-size:14px;font-weight:650}
+ .tv-home-subgroup>summary:after{font-size:16px}
+ .tv-home-subgroup .category-links{display:flex;flex-direction:column;gap:0;padding:0 0 8px 8px}
+ .tv-home-subgroup .category-links a{min-height:42px;padding:11px 8px;border:0;border-bottom:1px solid #f1f4f1;border-radius:0;background:#fff;font-size:13px}
+ .tv-home-leaf{min-height:46px;padding:11px 8px;border-top:1px solid #f0f3f0;font-size:13px}
+ .tv-home-catalog-groups>.tv-all-link{display:block;padding:12px 8px;font-size:12px}
+ .tv-catalog-section .tv-section-heading{margin-bottom:13px}
+ .tv-catalog-section .tv-section-heading h2{max-width:none;font-size:20px}
+}
