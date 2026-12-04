@@ -505,3 +505,23 @@ footer .brand{font-size:19px}
 
 /* Keep the semantic brand asset class used by the visual regression suite. */
 .brand-symbol{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:38px;height:38px;color:#238454}.brand-symbol svg{display:block;width:100%;height:100%}
+
+
+/* Fix mobile homepage contrast and prevent catalogue heading collisions */
+@media(max-width:600px){
+ .tv-hero{background:linear-gradient(118deg,#123f32 0%,#176b4b 58%,#21875a 100%)!important;color:#fff}
+ .tv-hero .tv-eyebrow{color:#d8f0df!important}
+ .tv-hero .tv-eyebrow span{background:#b8e889;box-shadow:0 0 0 5px #b8e88925}
+ .tv-hero h1{color:#fff!important}
+ .tv-hero h1 em{color:#c8ef91!important}
+ .tv-hero-copy>p{color:#e2eee6!important}
+ .tv-hero .tv-primary{background:#c8ef91!important;color:#173c2b!important;border:1px solid #c8ef91}
+ .tv-hero .tv-secondary{background:#fff!important;color:#174b35!important;border:1px solid #fff!important;box-shadow:0 5px 14px #062d1d25}
+ .tv-hero .tv-secondary:hover{background:#edf8f0!important}
+ .tv-search input{background:transparent!important;color:#1b3327!important;-webkit-appearance:none;appearance:none}
+ .tv-search input::placeholder{color:#89958d;opacity:1}
+ .tv-catalog-section .tv-section-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:8px}
+ .tv-catalog-section .tv-section-heading>div{min-width:0}
+ .tv-catalog-section .tv-section-heading h2{max-width:230px;font-size:17px;line-height:1.18}
+ .tv-catalog-section .tv-all-link{white-space:nowrap;font-size:11px;align-self:end}
+}
