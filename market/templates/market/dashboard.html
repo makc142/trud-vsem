@@ -18,7 +18,7 @@
       <div class="listingmeta"><span>{{ item.get_kind_display }}</span><span>{{ item.get_status_display }}</span></div>
       <h3>{{ item.title }}</h3>
       <p>{{ item.city.name }} · {{ item.created_at|date:'d.m.Y H:i' }}</p>
-      {% if item.status == 'draft' %}<a href="{% url 'publish_listing' item.pk %}">Отправить на модерацию →</a>{% endif %}
+      {% if item.status == 'draft' %}<form method="post" action="{% url 'publish_listing' item.pk %}">{% csrf_token %}<button class="textlink" type="submit">Отправить на модерацию →</button></form>{% endif %}
       {% if item.status == 'published' %}<a class="textlink" href="{% url 'listing_detail' item.pk %}">Открыть объявление →</a>{% endif %}
     </article>
     {% empty %}<div class="empty">У вас пока нет объявлений.</div>{% endfor %}
