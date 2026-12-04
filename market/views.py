@@ -767,6 +767,7 @@ def go_referral(request,pk):
     ReferralClick.objects.create(referral_link=link,city=city,source=request.GET.get('source','site')[:100])
     return redirect(link.url)
 @login_required
+@require_POST
 def publish_listing(request,pk):
     obj=get_object_or_404(Listing,pk=pk,author=request.user)
     if obj.status=='draft':
