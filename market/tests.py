@@ -1246,3 +1246,38 @@ class HomeVisualStructureTests(TestCase):
         self.assertContains(response, 'Все специалисты в данной категории')
         self.assertContains(response, reverse('category_path', kwargs={'category_path': leaf.url_path}))
 
+
+
+class SocialQueueCronEndpointTests(TestCase):
+    @override_settings(SOCIAL_CRON_SECRET='test-cron-secret')
+    def test_cron_endpoint_rejects_missing_or_invalid_secret(self):
+        url = reverse('run_social_queue_cron')
+        self.assertEqual(self.client.post(url).status_code, 403)
+        self.assertEqual(
+            self.client.post(url, HTTP_X_CRON_SECRET='wrong-secret').status_code,
+            403,
+        )
+
+    @override_settings(SOCIAL_CRON_SECRET='')
+    def test_cron_endpoint_fails_closed_when_secret_is_not_configured(self):
+        response = self.client.post(reverse('run_social_queue_cron'))
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['error'], 'cron_not_configured')
+
+    @override_settings(SOCIAL_CRON_SECRET='test-cron-secret')
+    @patch('django.core.management.call_command')
+    def test_cron_endpoint_runs_one_queue_item_with_valid_secret(self, call_command_mock):
+        response = self.client.post(
+            reverse('run_social_queue_cron'),
+            HTTP_X_CRON_SECRET='test-cron-secret',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['ok'])
+        call_command_mock.assert_called_once()
+        args, kwargs = call_command_mock.call_args
+        self.assertEqual(args, ('publish_social_queue',))
+        self.assertEqual(kwargs['limit'], 1)
+
+    @override_settings(SOCIAL_CRON_SECRET='test-cron-secret')
+    def test_cron_endpoint_is_post_only(self):
+        self.assertEqual(self.client.get(reverse('run_social_queue_cron')).status_code, 405)
