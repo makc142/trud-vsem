@@ -22,6 +22,8 @@ jobs:
           SECRET_KEY: ci-test-secret-key-not-for-production
           DEBUG: 'True'
         run: python manage.py check
+      - name: Collect static assets
+        run: python manage.py collectstatic --noinput
       - name: Run test suite
         env:
           SECRET_KEY: ci-test-secret-key-not-for-production
