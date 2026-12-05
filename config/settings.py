@@ -10,6 +10,7 @@ DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 # Keep disabled on foreign test hosting; enable after deployment to Russian infrastructure.
 ANALYTICS_ENABLED = os.getenv("ANALYTICS_ENABLED", "False").lower() == "true"
 IP_GEOLOCATION_URL = os.getenv("IP_GEOLOCATION_URL", "").strip()
+SOCIAL_CRON_SECRET = os.getenv("SOCIAL_CRON_SECRET", "").strip()
 TERMS_VERSION = os.getenv("TERMS_VERSION", "draft-1")
 PRIVACY_POLICY_VERSION = os.getenv("PRIVACY_POLICY_VERSION", "draft-1")
 
