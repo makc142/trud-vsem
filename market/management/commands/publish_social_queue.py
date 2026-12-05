@@ -135,37 +135,95 @@ def send_publication(publication):
 
 
 class Command(BaseCommand):
-    help = 'Отправляет готовые публикации в подключённые сообщества VK, Одноклассники, Telegram и MAX.'
+    help = 'Отправляет публикации по расписанию и повторяет временно неудачные отправки.'
+
+    RETRY_DELAYS = (60, 300, 900, 3600)
+    MAX_ATTEMPTS = 5
 
     def add_arguments(self, parser):
         parser.add_argument('--limit', type=int, default=50)
+        parser.add_argument('--no-retries', action='store_true', help='Не повторять ранее неудачные публикации.')
+
+    @staticmethod
+    def _attempts(error):
+        match = re.match(r'^\\[attempt:(\\d+)\\]\\s*', error or '')
+        return int(match.group(1)) if match else 0
+
+    @staticmethod
+    def _clean_error(error):
+        return re.sub(r'^\\[attempt:\\d+\\]\\s*', '', error or '')
 
     def handle(self, *args, **options):
+        from datetime import timedelta
+        from django.db import transaction
+        from django.db.models import Q
+
         limit = max(1, min(options['limit'], 500))
         now = timezone.now()
-        queue = Publication.objects.filter(status='queued', channel__is_active=True).filter(
-            models_q_scheduled(now)
-        ).select_related('channel', 'listing').order_by('created_at')[:limit]
-        sent = failed = waiting = 0
-        for publication in queue:
-            try:
-                external_id = send_publication(publication)
-                if external_id is None:
-                    waiting += 1
+        due = Q(status='queued') & models_q_scheduled(now)
+        candidates = list(
+            Publication.objects.filter(due, channel__is_active=True)
+            .select_related('channel', 'listing').order_by('scheduled_for', 'created_at')[:limit]
+        )
+
+        if not options['no_retries'] and len(candidates) < limit:
+            failed_rows = Publication.objects.filter(
+                status='failed', channel__is_active=True
+            ).select_related('channel', 'listing').order_by('created_at')[:limit * 3]
+            for row in failed_rows:
+                attempts = self._attempts(row.error)
+                if attempts >= self.MAX_ATTEMPTS:
                     continue
-                publication.status = 'sent'
-                publication.external_post_id = external_id
-                publication.published_at = timezone.now()
-                publication.error = ''
-                publication.save(update_fields=['status', 'external_post_id', 'published_at', 'error'])
-                sent += 1
+                delay = self.RETRY_DELAYS[min(attempts, len(self.RETRY_DELAYS) - 1)]
+                if row.created_at + timedelta(seconds=delay) <= now:
+                    candidates.append(row)
+                    if len(candidates) >= limit:
+                        break
+
+        sent = failed = waiting = retried = skipped = 0
+        for candidate in candidates:
+            try:
+                # Keep the row locked while sending: two overlapping scheduler runs
+                # must not publish the same queue item concurrently.
+                with transaction.atomic():
+                    publication = Publication.objects.select_for_update().select_related(
+                        'channel', 'listing'
+                    ).get(pk=candidate.pk)
+                    if not publication.channel.is_active or publication.status not in ('queued', 'failed'):
+                        skipped += 1
+                        continue
+                    if publication.scheduled_for and publication.scheduled_for > timezone.now():
+                        waiting += 1
+                        continue
+                    previous_attempts = self._attempts(publication.error)
+                    if publication.status == 'failed':
+                        if options['no_retries'] or previous_attempts >= self.MAX_ATTEMPTS:
+                            skipped += 1
+                            continue
+                        retried += 1
+                    external_id = send_publication(publication)
+                    if external_id is None:
+                        waiting += 1
+                        continue
+                    publication.status = 'sent'
+                    publication.external_post_id = external_id
+                    publication.published_at = timezone.now()
+                    publication.error = ''
+                    publication.save(update_fields=['status', 'external_post_id', 'published_at', 'error'])
+                    sent += 1
             except Exception as exc:
-                publication.status = 'failed'
-                publication.error = str(exc)[:2000]
-                publication.save(update_fields=['status', 'error'])
+                # Persist attempt metadata in the existing error field so this
+                # retry policy does not require a schema migration.
+                attempts = self._attempts(candidate.error) + 1
+                message = str(exc)[:1800]
+                candidate.status = 'failed'
+                candidate.error = f'[attempt:{attempts}] {message}'
+                candidate.save(update_fields=['status', 'error'])
                 failed += 1
+
         self.stdout.write(self.style.SUCCESS(
-            f'Отправлено: {sent}; ошибок: {failed}; ожидают настройки токена: {waiting}.'
+            f'Отправлено: {sent}; повторных попыток: {retried}; ошибок: {failed}; '
+            f'ожидают токены/времени: {waiting}; пропущено: {skipped}.'
         ))
 
 
