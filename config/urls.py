@@ -6,7 +6,7 @@ from market import views
 sitemaps={'static':StaticSitemap,'cities':CitySitemap,'categories':CategorySitemap,'listings':ListingSitemap,'candidates':CandidateSitemap,'employers':EmployerSitemap}
 
 urlpatterns = [path('sitemap.xml',sitemap,{'sitemaps':sitemaps},name='sitemap'),path('robots.txt',views.robots_txt,name='robots_txt'),
- path('admin/metrics/', views.admin_metrics, name='admin_metrics'), path('admin/', admin.site.urls), path('health/', views.health, name='health'), path('', views.home, name='home'),
+ path('admin/metrics/', views.admin_metrics, name='admin_metrics'), path('admin/', admin.site.urls), path('health/', views.health, name='health'), path('internal/cron/publish-social/', views.run_social_queue_cron, name='run_social_queue_cron'), path('', views.home, name='home'),
  path('catalog/', views.catalog, name='catalog'), path('catalog/<path:category_path>/', views.category_path_page, name='category_path'), path('api/professions/', views.profession_suggestions, name='profession_suggestions'), path('region/select/', views.select_region, name='select_region'), path('region/detect/', views.detect_city, name='detect_city'), path('city/<str:slug>/', views.city_page, name='city'), path('category/<slug:slug>/', views.category_page, name='category'),
  path('listing/<int:pk>/', views.listing_detail, name='listing_detail'), path('listing/<int:pk>/report/', views.report_listing, name='report_listing'), path('create/', views.create_listing, name='create_listing'),
  path('employer/<int:user_id>/', views.employer_profile, name='employer_profile'),
