@@ -1,4 +1,6 @@
 import json
+import hmac
+from io import StringIO
 import os
 import re
 
@@ -912,6 +914,28 @@ def publish_listing(request,pk):
         obj.status='moderation'; obj.save(update_fields=['status'])
     messages.info(request,'Объявление отправлено на модерацию. Публикация в соцсетях доступна после подключения официальных API и прав каналов.')
     return redirect('dashboard')
+@csrf_exempt
+@require_POST
+def run_social_queue_cron(request):
+    """Authenticated endpoint for an external free cron scheduler."""
+    expected = getattr(settings, 'SOCIAL_CRON_SECRET', '')
+    supplied = request.headers.get('X-Cron-Secret', '')
+    if not expected:
+        return JsonResponse({'ok': False, 'error': 'cron_not_configured'}, status=503)
+    if not supplied or not hmac.compare_digest(supplied, expected):
+        return JsonResponse({'ok': False, 'error': 'unauthorized'}, status=403)
+
+    from django.core.management import call_command
+    output = StringIO()
+    try:
+        # One item per request keeps execution comfortably below cron-job.org's
+        # 30-second request timeout and prevents long-running HTTP requests.
+        call_command('publish_social_queue', limit=1, stdout=output)
+        return JsonResponse({'ok': True, 'result': output.getvalue().strip()})
+    except Exception:
+        return JsonResponse({'ok': False, 'error': 'queue_execution_failed'}, status=500)
+
+
 def health(request):
     try:
         with connection.cursor() as cursor:
