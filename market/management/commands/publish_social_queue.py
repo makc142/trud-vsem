@@ -174,7 +174,7 @@ class Command(BaseCommand):
                 attempts = self._attempts(row.error)
                 if attempts >= self.MAX_ATTEMPTS:
                     continue
-                delay = self.RETRY_DELAYS[min(attempts, len(self.RETRY_DELAYS) - 1)]
+                delay = self.RETRY_DELAYS[min(max(attempts - 1, 0), len(self.RETRY_DELAYS) - 1)]
                 if row.created_at + timedelta(seconds=delay) <= now:
                     candidates.append(row)
                     if len(candidates) >= limit:
@@ -218,7 +218,8 @@ class Command(BaseCommand):
                 message = str(exc)[:1800]
                 candidate.status = 'failed'
                 candidate.error = f'[attempt:{attempts}] {message}'
-                candidate.save(update_fields=['status', 'error'])
+                candidate.created_at = timezone.now()
+                candidate.save(update_fields=['status', 'error', 'created_at'])
                 failed += 1
 
         self.stdout.write(self.style.SUCCESS(
