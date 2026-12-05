@@ -146,12 +146,12 @@ class Command(BaseCommand):
 
     @staticmethod
     def _attempts(error):
-        match = re.match(r'^\\[attempt:(\\d+)\\]\\s*', error or '')
+        match = re.match(r'^\[attempt:(\d+)\]\s*', error or '')
         return int(match.group(1)) if match else 0
 
     @staticmethod
     def _clean_error(error):
-        return re.sub(r'^\\[attempt:\\d+\\]\\s*', '', error or '')
+        return re.sub(r'^\[attempt:\d+\]\s*', '', error or '')
 
     def handle(self, *args, **options):
         from datetime import timedelta
